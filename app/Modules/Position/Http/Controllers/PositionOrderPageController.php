@@ -4,6 +4,7 @@ namespace App\Modules\Position\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Position\Models\Position;
+use App\Modules\Position\Models\PositionFreezeLog;
 use App\Modules\Product\Services\ProductTranslationService;
 use App\Modules\Redemption\Models\PositionRedemptionRequest;
 use App\Modules\Settlement\Models\DailySettlement;
@@ -43,11 +44,15 @@ class PositionOrderPageController extends Controller
             ->where('position_id', $position->id)
             ->sum('profit');
 
-        $expireAt = null;
-        $cycleDays = $position->product?->cycle_days;
-        if ($position->opened_at !== null && is_numeric($cycleDays) && (int) $cycleDays > 0) {
-            $expireAt = $position->opened_at->copy()->addDays((int) $cycleDays);
-        }
+        $expireAt = $position->effectiveExpiresAt();
+        $isFrozen = $position->frozen_at !== null;
+        $freezeReason = $isFrozen
+            ? $position->freezeLogs()
+                ->where('action', PositionFreezeLog::FREEZE)
+                ->where('action_at', $position->frozen_at->format('Y-m-d H:i:s.u'))
+                ->latest('id')
+                ->value('reason')
+            : null;
 
         return view('positions.show', [
             'position' => [
@@ -60,6 +65,8 @@ class PositionOrderPageController extends Controller
                 'cycle_label' => $this->formatCycleLabel($position->product?->cycle_days),
                 'total_profit' => number_format($totalProfit, 2, '.', '').'USDT',
                 'status' => $position->status,
+                'is_frozen' => $isFrozen,
+                'freeze_reason' => $freezeReason,
                 'opened_at' => $position->opened_at?->translatedFormat('F j, Y g:i:s A') ?? '--',
                 'expire_at' => $expireAt?->translatedFormat('F j, Y g:i:s A') ?? '--',
                 'product_icon_path' => $position->product?->product_icon_path,

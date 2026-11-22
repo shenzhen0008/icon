@@ -51,19 +51,19 @@ class ProcessMaturedPositionPrincipalReturnService
                 ->lockForUpdate()
                 ->find($positionId);
 
-            if ($position === null || $position->status !== 'open') {
+            if ($position === null || $position->status !== 'open' || $position->frozen_at !== null) {
                 return false;
             }
 
-            $cycleDays = $position->product?->cycle_days;
-            if ($position->opened_at === null || ! is_numeric($cycleDays) || (int) $cycleDays <= 0) {
+            $maturityAt = $position->effectiveExpiresAt();
+            if ($maturityAt === null) {
                 return false;
             }
 
-            $maturityAt = $position->opened_at->copy()->addDays((int) $cycleDays);
             $timezone = (string) config('settlement.timezone', 'Asia/Shanghai');
             $settlementCutoff = Carbon::createFromFormat('Y-m-d', $date, $timezone)->endOfDay();
-            if ($maturityAt->greaterThan($settlementCutoff)) {
+            if ($maturityAt->greaterThan($settlementCutoff)
+                || ($maturityAt->isFuture() && $position->freezeLogs()->exists())) {
                 return false;
             }
 

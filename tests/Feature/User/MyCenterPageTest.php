@@ -170,7 +170,7 @@ class MyCenterPageTest extends TestCase
             ->assertSee('data-mode-badge-live=', false);
     }
 
-    public function test_my_center_seeds_demo_and_live_payloads_for_instant_mode_switching(): void
+    public function test_my_center_seeds_only_demo_payload(): void
     {
         $user = User::factory()->create([
             'balance' => '1234.56',
@@ -181,8 +181,8 @@ class MyCenterPageTest extends TestCase
             ->assertOk()
             ->assertSee('id="home-hero-panel-payloads" type="application/json"', false)
             ->assertSee('"demo":{"mode":"demo"', false)
-            ->assertSee('"live":{"mode":"live"', false)
-            ->assertSee('"available_balance":"1234.56"', false);
+            ->assertDontSee('"live":{"mode":"live"', false)
+            ->assertDontSee('"available_balance":"1234.56"', false);
     }
 
     public function test_my_center_renders_english_ui_copy_when_locale_is_en(): void

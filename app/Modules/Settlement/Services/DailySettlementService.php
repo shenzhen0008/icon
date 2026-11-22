@@ -5,6 +5,7 @@ namespace App\Modules\Settlement\Services;
 use App\Models\User;
 use App\Modules\Balance\Models\BalanceLedger;
 use App\Modules\Position\Models\Position;
+use App\Modules\Position\Models\PositionFreezeLog;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductDailyReturn;
 use App\Modules\Referral\Services\GrantReferralCommissionForSettlementService;
@@ -22,28 +23,31 @@ class DailySettlementService
 
     public function settleByProductAndDate(int $productId, string $date): void
     {
+        $evaluatedAt = $this->evaluatedAt($date);
         $product = Product::query()
             ->whereKey($productId)
             ->firstOrFail();
 
         $dailyReturn = $this->resolveOrCreateDailyReturn($product, $date);
 
-        $this->settleOpenPositions($product->id, (float) $dailyReturn->rate, $date);
+        $this->settleOpenPositions($product->id, (float) $dailyReturn->rate, $date, $evaluatedAt);
     }
 
     public function settleByProductCodeAndDate(string $productCode, string $date): void
     {
+        $evaluatedAt = $this->evaluatedAt($date);
         $product = Product::query()
             ->where('code', $productCode)
             ->firstOrFail();
 
         $dailyReturn = $this->resolveOrCreateDailyReturn($product, $date);
 
-        $this->settleOpenPositions($product->id, (float) $dailyReturn->rate, $date);
+        $this->settleOpenPositions($product->id, (float) $dailyReturn->rate, $date, $evaluatedAt);
     }
 
     public function settleAllProductsByDate(string $date): void
     {
+        $this->evaluatedAt($date);
         Position::query()
             ->where('status', 'open')
             ->select('product_id')
@@ -54,15 +58,36 @@ class DailySettlementService
             });
     }
 
-    private function settleOpenPositions(int $productId, float $rate, string $date): void
+    private function evaluatedAt(string $date): string
+    {
+        $batch = DB::table('settlement_batches')->where('settlement_date', $date);
+        $existing = $batch->value('evaluated_at');
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        try {
+            return DB::transaction(function () use ($batch, $date): string {
+                $at = now('UTC')->format('Y-m-d H:i:s.u');
+                $batch->insert(['settlement_date' => $date, 'evaluated_at' => $at]);
+
+                return $at;
+            }, 3);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            return $batch->value('evaluated_at');
+        }
+    }
+
+    private function settleOpenPositions(int $productId, float $rate, string $date, string $evaluatedAt): void
     {
         Position::query()
             ->where('product_id', $productId)
             ->where('status', 'open')
             ->orderBy('id')
-            ->chunkById(200, function ($positions) use ($rate, $date): void {
+            ->chunkById(200, function ($positions) use ($rate, $date, $evaluatedAt): void {
                 foreach ($positions as $position) {
-                    $this->settleOnePosition($position, $rate, $date);
+                    $this->settleOnePosition($position->id, $rate, $date, $evaluatedAt);
                 }
             });
     }
@@ -112,9 +137,26 @@ class DailySettlementService
         }
     }
 
-    private function settleOnePosition(Position $position, float $rate, string $date): void
+    private function settleOnePosition(int $positionId, float $rate, string $date, string $evaluatedAt): void
     {
-        DB::transaction(function () use ($position, $rate, $date): void {
+        DB::transaction(function () use ($positionId, $rate, $date, $evaluatedAt): void {
+            $position = Position::query()->lockForUpdate()->find($positionId);
+
+            if ($position === null || $position->status !== 'open') {
+                return;
+            }
+
+            $operation = $position->freezeLogs()
+                ->where('action_at', '<=', $evaluatedAt)
+                ->orderByDesc('action_at')
+                ->orderByDesc('id')
+                ->first();
+
+            if ($operation !== null && ($operation->action === PositionFreezeLog::FREEZE
+                || $operation->effective_expires_at->lte($evaluatedAt))) {
+                return;
+            }
+
             $existing = DailySettlement::query()
                 ->where('position_id', $position->id)
                 ->whereDate('settlement_date', $date)

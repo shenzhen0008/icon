@@ -336,3 +336,43 @@ cd /Users/linke/Creator-social
 git remote set-url origin git@github.com:shenzhen0008/Creator-social.git
 git remote -v
 git push origin main
+
+
+用户协议和隐私协议批量改品牌名
+/privacy
+/terms
+
+最简单的修复就是把生产站 /privacy 和 /terms 的所有语言源文件里，精确匹配的 Zorai AI 批量替换为 Cryptoarb AI
+
+统计 /privacy 和 /terms 各语言源文件里精确匹配 Zorai AI 的次数，并列出每个命中文件。
+cd /www/wwwroot/cryptoarbai.com &&
+grep -oHF -- 'Zorai AI' resources/content/legal/{privacy,terms}.*.md |
+awk -F: '
+  { count[$1]++; total++ }
+  END {
+    for (file in count) printf "%3d 次  %s\n", count[file], file
+    printf "合计：%d 次，涉及 %d 个文件\n", total, length(count)
+  }
+'
+
+替换执行
+cd /www/wwwroot/cryptoarbai.com &&
+backup=$(mktemp -d /root/cryptoarbai-legal-backup.XXXXXX) &&
+cp -a resources/content/legal/{privacy,terms}.*.md "$backup/" &&
+echo "备份目录：$backup" &&
+grep -lZF -- 'Zorai AI' resources/content/legal/{privacy,terms}.*.md |
+  xargs -0 -r sed -i 's/Zorai AI/Cryptoarb AI/g'
+
+
+服务器拉取github
+cd /www/wwwroot/zorai.sbs
+git status --short --branch
+git pull --ff-only origin main
+
+清除 Blade 视图缓存并确认当前提交：
+php artisan view:clear
+git log -1 --oneline
+
+
+
+

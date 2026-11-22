@@ -17,7 +17,6 @@
         $heroPanelPayloadCache['demo'] = $heroPanelPayload;
     }
     $heroPanelPayloadCache['demo'] ??= app(\App\Modules\Home\Services\HomeHeroPanelService::class)->resolve('demo');
-    $heroPanelPayloadCache['live'] ??= app(\App\Modules\Home\Services\HomeHeroPanelService::class)->resolve('live', auth('web')->id());
     $initialHeroPanelPayload = $heroPanelPayloadCache['demo'];
     $availableBalance = number_format((float) ($initialHeroPanelPayload['available_balance'] ?? 0), 2, '.', ',');
     $localeQuery = 'locale='.urlencode(app()->getLocale());

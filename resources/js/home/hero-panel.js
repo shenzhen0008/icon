@@ -82,7 +82,8 @@ export const initHomeHeroPanel = ({
   };
 
   const fetchPanelData = async (mode) => {
-    const response = await fetchFn(`/home-hero-panel?mode=${encodeURIComponent(mode)}`, {
+    const viewQuery = mode === 'live' ? '&view=summary' : '';
+    const response = await fetchFn(`/home-hero-panel?mode=${encodeURIComponent(mode)}${viewQuery}`, {
       headers: {
         'X-Requested-With': 'XMLHttpRequest',
       },

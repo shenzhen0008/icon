@@ -119,7 +119,7 @@ test('initHomeHeroPanel rebinds restored demo and live buttons', async () => {
   await liveButton.click();
 
   assert.equal(panel.dataset.homeHeroPanelStarted, 'true');
-  assert.deepEqual(fetchRequests, ['/home-hero-panel?mode=live']);
+  assert.deepEqual(fetchRequests, ['/home-hero-panel?mode=live&view=summary']);
   assert.equal(modeBadge.textContent, '#live');
   assert.equal(availableBalance.textContent, '$250.00');
   assert.equal(totalEarnings.textContent, '$25.00');
@@ -197,7 +197,7 @@ test('initHomeHeroPanel always fetches fresh live data instead of using cached s
   const api = initHomeHeroPanel({ root, storage, fetchFn });
   await api.setMode('live');
 
-  assert.deepEqual(fetchRequests, ['/home-hero-panel?mode=live']);
+  assert.deepEqual(fetchRequests, ['/home-hero-panel?mode=live&view=summary']);
   assert.equal(modeBadge.textContent, '#live');
   assert.equal(availableBalance.textContent, '$321.00');
   assert.equal(totalEarnings.textContent, '$32.10');

@@ -18,21 +18,14 @@ class HomeHeroPanelFeedController extends Controller
     {
         $validated = $request->validate([
             'mode' => ['nullable', 'string', Rule::in(['demo', 'live'])],
+            'view' => ['nullable', 'string', Rule::in(['summary'])],
         ]);
 
         $mode = (string) ($validated['mode'] ?? 'demo');
         $userId = auth('web')->id();
 
-        if ($mode === 'live' && $userId === null) {
-            return response()->json([
-                'mode' => 'live',
-                'badge' => '#live',
-                'available_balance' => '0.00',
-                'total_earnings' => '0.00',
-                'earnings_24h' => '0.00',
-                'trade_records' => [],
-                'income_records' => [],
-            ]);
+        if ($mode === 'live' && ($validated['view'] ?? null) === 'summary') {
+            return response()->json($this->homeHeroPanelService->resolveLiveSummary($userId));
         }
 
         return response()->json(
