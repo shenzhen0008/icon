@@ -26,8 +26,6 @@ const parsePayloadCache = (root) => {
   }
 };
 
-const canUseSeedPayload = (mode) => mode === 'demo';
-
 export const initHomeHeroPanel = ({
   root = document,
   fetchFn = globalThis.window?.fetch?.bind(globalThis.window),
@@ -48,6 +46,9 @@ export const initHomeHeroPanel = ({
   const tradeRecordBtn = root.querySelector?.('#hero-trade-record-btn');
   const incomeRecordBtn = root.querySelector?.('#hero-income-record-btn');
   const panelPayloadCache = parsePayloadCache(root);
+  let activeMode;
+  let livePayload;
+  let liveRequest;
   observeFitNumberText(root);
 
   initializedPanels.add(panel);
@@ -82,7 +83,8 @@ export const initHomeHeroPanel = ({
   };
 
   const fetchPanelData = async (mode) => {
-    const response = await fetchFn(`/home-hero-panel?mode=${encodeURIComponent(mode)}`, {
+    const viewQuery = mode === 'live' ? '&view=summary' : '';
+    const response = await fetchFn(`/home-hero-panel?mode=${encodeURIComponent(mode)}${viewQuery}`, {
       headers: {
         'X-Requested-With': 'XMLHttpRequest',
       },
@@ -125,10 +127,16 @@ export const initHomeHeroPanel = ({
     button?.classList.toggle('hover:bg-slate-600', !active);
   };
 
+  const setLiveLoading = (loading) => {
+    panel.toggleAttribute('data-live-loading', loading && !livePayload);
+    panel.setAttribute('aria-busy', String(loading));
+  };
+
   const setMode = async (uiMode) => {
     const mode = modeMap[uiMode];
     if (!mode) return;
 
+    activeMode = mode;
     persistMode(mode);
     syncRecordLinks(mode);
 
@@ -136,23 +144,31 @@ export const initHomeHeroPanel = ({
     setButtonActiveState(demoBtn, demoActive);
     setButtonActiveState(liveBtn, !demoActive);
 
-    const cachedPayload = canUseSeedPayload(mode) ? panelPayloadCache[mode] : null;
+    setLiveLoading(!demoActive);
+    const cachedPayload = demoActive ? panelPayloadCache.demo : livePayload;
     if (cachedPayload) {
       renderPanel(cachedPayload);
-      return;
+      if (demoActive) return;
     }
 
     try {
-      const payload = await fetchPanelData(mode);
-      if (canUseSeedPayload(mode)) {
-        panelPayloadCache[mode] = payload;
+      if (!demoActive) {
+        liveRequest ??= fetchPanelData(mode).finally(() => { liveRequest = null; });
       }
-      renderPanel(payload);
+      const payload = await (demoActive ? fetchPanelData(mode) : liveRequest);
+      if (demoActive) {
+        panelPayloadCache[mode] = payload;
+      } else {
+        livePayload = payload;
+      }
+      if (activeMode === mode && panel.isConnected !== false) renderPanel(payload);
     } catch {
-      if (mode === 'live') {
+      if (mode === 'live' && activeMode === mode && panel.isConnected !== false) {
         alertFn(panel.dataset.liveLoadFailed || 'Failed to load live data.');
         await setMode('demo');
       }
+    } finally {
+      if (mode === 'live' && !liveRequest) setLiveLoading(false);
     }
   };
 

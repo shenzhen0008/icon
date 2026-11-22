@@ -350,6 +350,8 @@ CREATE TABLE `positions` (
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'open',
   `opened_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `closed_at` timestamp NULL DEFAULT NULL,
+  `frozen_at` datetime(6) DEFAULT NULL,
+  `current_expires_at` datetime(6) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -430,6 +432,29 @@ CREATE TABLE `position_redemption_requests` (
 --
 -- Table structure for table `daily_settlements`
 --
+
+DROP TABLE IF EXISTS `position_freeze_logs`;
+CREATE TABLE `position_freeze_logs` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `position_id` bigint unsigned NOT NULL,
+  `admin_user_id` bigint unsigned NOT NULL,
+  `action` varchar(16) NOT NULL,
+  `reason` varchar(500) DEFAULT NULL,
+  `action_at` datetime(6) NOT NULL,
+  `effective_expires_at` datetime(6) NOT NULL,
+  `status_label` varchar(12) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `position_freeze_history_index` (`position_id`,`action_at`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `settlement_batches`;
+CREATE TABLE `settlement_batches` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `settlement_date` date NOT NULL,
+  `evaluated_at` datetime(6) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `settlement_batches_settlement_date_unique` (`settlement_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 DROP TABLE IF EXISTS `daily_settlements`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

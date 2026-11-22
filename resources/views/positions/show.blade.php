@@ -49,6 +49,13 @@
         <p class="mt-4 text-scale-body text-emerald-300">{{ __('pages/positions.redeemed_done') }}</p>
       @endif
 
+      @if ($position['is_frozen'])
+        <div class="mt-4 flex items-start gap-3 rounded-xl border border-theme bg-rose-200 p-4 text-scale-body text-rose-900" data-position-frozen>
+          <x-heroicon-o-no-symbol width="24" height="24" class="shrink-0" aria-hidden="true" />
+          <p class="min-w-0 whitespace-pre-wrap break-words text-scale-micro font-semibold">{{ $position['freeze_reason'] }}</p>
+        </div>
+      @endif
+
       @error('position')
         <p class="mt-3 text-scale-body text-[rgb(var(--theme-rose))]">{{ $message }}</p>
       @enderror
@@ -85,7 +92,7 @@
         </div>
         <div class="flex items-center justify-between gap-3 px-4 py-3">
           <dt class="text-theme-secondary">{{ __('pages/positions.labels.expire_date') }}</dt>
-          <dd class="text-right text-theme">{{ $position['expire_at'] }}</dd>
+          <dd class="text-right text-theme">{{ $position['is_frozen'] ? '—' : $position['expire_at'] }}</dd>
         </div>
         <div class="flex items-center justify-between gap-3 px-4 py-3">
           <dt class="text-theme-secondary">{{ __('pages/positions.labels.order_id') }}</dt>

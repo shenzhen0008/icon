@@ -10,6 +10,7 @@ use App\Modules\Settlement\Models\DailySettlement;
 use App\Modules\Withdrawal\Models\WithdrawalRequest;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class HomeHeroPanelFeedTest extends TestCase
@@ -162,7 +163,25 @@ class HomeHeroPanelFeedTest extends TestCase
             ->assertJsonPath('income_records.1.product_name', '推荐提成')
             ->assertJsonPath('income_records.1.profit', '15.10');
 
-        Carbon::setTestNow();
+        DB::enableQueryLog();
+        try {
+            $this->getJson('/home-hero-panel?mode=live&view=summary')
+                ->assertOk()
+                ->assertExactJson([
+                    'mode' => 'live',
+                    'badge' => '#live',
+                    'available_balance' => '1200.50',
+                    'total_earnings' => '103.40',
+                    'earnings_24h' => '33.40',
+                ]);
+
+            $sql = implode("\n", array_column(DB::getQueryLog(), 'query'));
+            $this->assertStringNotContainsString('savings_yield_settings', $sql);
+            $this->assertStringNotContainsString('order by `occurred_at`', $sql);
+        } finally {
+            DB::disableQueryLog();
+            Carbon::setTestNow();
+        }
     }
 
     public function test_guest_live_mode_returns_zeroed_payload(): void
@@ -178,6 +197,37 @@ class HomeHeroPanelFeedTest extends TestCase
                 'trade_records' => [],
                 'income_records' => [],
             ]);
+    }
+
+    public function test_guest_live_summary_only_returns_zeroed_amounts_and_mode_metadata(): void
+    {
+        $this->getJson('/home-hero-panel?mode=live&view=summary')
+            ->assertOk()
+            ->assertExactJson([
+                'mode' => 'live',
+                'badge' => '#live',
+                'available_balance' => '0.00',
+                'total_earnings' => '0.00',
+                'earnings_24h' => '0.00',
+            ]);
+    }
+
+    public function test_live_summary_still_enforces_client_environment_policy(): void
+    {
+        config()->set('client_env.middleware.enabled', true);
+        config()->set('client_env.decision.enabled', true);
+        config()->set('client_env.decision.mode', 'enforce');
+
+        $this->withHeader('User-Agent', 'Mozilla/5.0')
+            ->getJson('/home-hero-panel?mode=live&view=summary')
+            ->assertForbidden();
+    }
+
+    public function test_invalid_view_is_rejected(): void
+    {
+        $this->getJson('/home-hero-panel?mode=live&view=invalid')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['view']);
     }
 
     public function test_invalid_mode_is_rejected(): void
@@ -197,12 +247,12 @@ class HomeHeroPanelFeedTest extends TestCase
             ->assertSee('data-locale=', false);
     }
 
-    public function test_home_page_seeds_demo_and_live_payloads_for_instant_mode_switching(): void
+    public function test_home_page_seeds_only_demo_payload(): void
     {
         $this->get('/')
             ->assertOk()
             ->assertSee('id="home-hero-panel-payloads" type="application/json"', false)
             ->assertSee('"demo":{"mode":"demo"', false)
-            ->assertSee('"live":{"mode":"live"', false);
+            ->assertDontSee('"live":{"mode":"live"', false);
     }
 }

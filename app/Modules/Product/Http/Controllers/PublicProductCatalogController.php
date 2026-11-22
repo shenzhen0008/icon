@@ -46,9 +46,9 @@ class PublicProductCatalogController extends Controller
                 ->where('user_id', $user->id)
                 ->where('status', 'open')
                 ->with(['product:id,rate_min_percent,rate_max_percent'])
-                ->get(['id', 'product_id', 'principal']);
+                ->get(['id', 'product_id', 'principal', 'frozen_at']);
 
-            $estimatedOpenProfit = (float) $openPositions->sum(fn (Position $position): float => $this->estimatePositionDailyProfit($position));
+            $estimatedOpenProfit = (float) $openPositions->whereNull('frozen_at')->sum(fn (Position $position): float => $this->estimatePositionDailyProfit($position));
 
             $summary = [
                 'today_profit' => '$'.number_format($estimatedOpenProfit, 2, '.', ''),

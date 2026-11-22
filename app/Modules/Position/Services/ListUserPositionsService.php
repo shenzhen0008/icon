@@ -19,6 +19,8 @@ class ListUserPositionsService
      *     name:string,
      *     principal:string,
      *     status:string,
+     *     is_frozen:bool,
+     *     freeze_status_label:?string,
      *     recent_profits:array<int, array{date:string, profit:string}>
      * }>
      */
@@ -30,6 +32,8 @@ class ListUserPositionsService
             ->whereIn('status', ['open', 'redeeming'])
             ->latest('id')
             ->get();
+
+        $positions->whereNotNull('frozen_at')->loadMissing('latestFreezeOperation');
 
         $recentProfitRowsByPosition = DailySettlement::query()
             ->whereIn('position_id', $positions->pluck('id'))
@@ -52,6 +56,11 @@ class ListUserPositionsService
             'name' => $this->productTranslationService->resolveName($position->product, emptyFallback: '--'),
             'principal' => number_format((float) $position->principal, 2, '.', ''),
             'status' => $position->status,
+            'is_frozen' => $position->frozen_at !== null,
+            'freeze_status_label' => $position->frozen_at !== null
+                && $position->latestFreezeOperation?->action_at->equalTo($position->frozen_at)
+                    ? $position->latestFreezeOperation->status_label
+                    : null,
             'recent_profits' => $recentProfitRowsByPosition[$position->id] ?? [],
         ])->all();
     }

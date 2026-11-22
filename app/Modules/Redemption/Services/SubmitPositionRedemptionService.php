@@ -22,7 +22,7 @@ class SubmitPositionRedemptionService
                 abort(403);
             }
 
-            if ($position->status !== 'open') {
+            if ($position->status !== 'open' || $position->frozen_at !== null) {
                 throw ValidationException::withMessages([
                     'position' => '当前持仓状态不支持发起赎回申请。',
                 ]);

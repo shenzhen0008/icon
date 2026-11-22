@@ -88,13 +88,17 @@ class PurchasePositionService
             $freshUser->balance = $afterBalance;
             $freshUser->save();
 
+            $openedAt = now()->startOfSecond();
+            $cycleDays = (int) $product->cycle_days;
+
             $position = Position::query()->create([
                 'order_no' => $this->buildOrderNo(),
                 'user_id' => $freshUser->id,
                 'product_id' => $product->id,
                 'principal' => $amount,
                 'status' => 'open',
-                'opened_at' => now(),
+                'opened_at' => $openedAt,
+                'current_expires_at' => $cycleDays > 0 ? $openedAt->copy()->addDays($cycleDays) : null,
             ]);
 
             BalanceLedger::query()->create([

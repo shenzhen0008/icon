@@ -33,6 +33,10 @@ const createElement = ({ textContent = '', dataset = {} } = {}) => ({
   setAttribute(name, value) {
     this.attributes[name] = value;
   },
+  toggleAttribute(name, force) {
+    if (force) this.attributes[name] = '';
+    else delete this.attributes[name];
+  },
   addEventListener(type, listener) {
     this.listeners[type] = listener;
   },
@@ -41,7 +45,7 @@ const createElement = ({ textContent = '', dataset = {} } = {}) => ({
   },
 });
 
-test('initHomeHeroPanel rebinds restored demo and live buttons', async () => {
+test('live mode shares pending requests, ignores late results in demo and refreshes reused data', async () => {
   const panel = createElement({
     dataset: {
       modeBadgeDemo: '#demo',
@@ -101,25 +105,49 @@ test('initHomeHeroPanel rebinds restored demo and live buttons', async () => {
     },
   };
   const fetchRequests = [];
-  const fetchFn = async (url) => {
+  const alerts = [];
+  let completeLive;
+  let failLive;
+  const fetchFn = (url) => new Promise((resolve, reject) => {
     fetchRequests.push(url);
+    failLive = () => reject(new Error('Offline'));
 
-    return {
+    completeLive = (balance) => resolve({
       ok: true,
       json: async () => ({
         mode: 'live',
-        available_balance: '250.00',
+        available_balance: balance,
         total_earnings: '25.00',
         earnings_24h: '2.50',
       }),
-    };
-  };
+    });
+  });
 
-  initHomeHeroPanel({ root, storage, fetchFn });
-  await liveButton.click();
+  initHomeHeroPanel({ root, storage, fetchFn, alertFn: (message) => alerts.push(message) });
+  const firstLive = liveButton.click();
+  const repeatedLive = liveButton.click();
+  assert.equal(panel.attributes['aria-busy'], 'true');
+  assert.equal('data-live-loading' in panel.attributes, true);
+  assert.equal(fetchRequests.length, 1);
+
+  await demoButton.click();
+  assert.equal('data-live-loading' in panel.attributes, false);
+  completeLive('200.00');
+  await Promise.all([firstLive, repeatedLive]);
+  assert.equal(modeBadge.textContent, '#demo');
+  assert.equal(availableBalance.textContent, '$100.00');
+
+  const refresh = liveButton.click();
+  assert.equal(modeBadge.textContent, '#live');
+  assert.equal(availableBalance.textContent, '$200.00');
+  assert.equal('data-live-loading' in panel.attributes, false);
+  completeLive('250.00');
+  await refresh;
 
   assert.equal(panel.dataset.homeHeroPanelStarted, 'true');
-  assert.deepEqual(fetchRequests, ['/home-hero-panel?mode=live']);
+  assert.deepEqual(fetchRequests, Array(2).fill('/home-hero-panel?mode=live&view=summary'));
+  assert.equal('data-live-loading' in panel.attributes, false);
+  assert.equal(panel.attributes['aria-busy'], 'false');
   assert.equal(modeBadge.textContent, '#live');
   assert.equal(availableBalance.textContent, '$250.00');
   assert.equal(totalEarnings.textContent, '$25.00');
@@ -127,6 +155,15 @@ test('initHomeHeroPanel rebinds restored demo and live buttons', async () => {
   assert.equal(tradeRecordButton.attributes.href, '/home/hero-panel/trade-records?mode=live&locale=en');
   assert.equal(incomeRecordButton.attributes.href, '/home/hero-panel/income-records?mode=live&locale=en');
   assert.equal(storage.value, 'live');
+
+  const failed = liveButton.click();
+  const repeatedFailure = liveButton.click();
+  failLive();
+  await Promise.all([failed, repeatedFailure]);
+  assert.deepEqual(alerts, ['Live failed']);
+  assert.equal(modeBadge.textContent, '#demo');
+  assert.equal(storage.value, 'demo');
+  assert.equal('data-live-loading' in panel.attributes, false);
 });
 
 test('initHomeHeroPanel always fetches fresh live data instead of using cached seed payload', async () => {
@@ -197,7 +234,7 @@ test('initHomeHeroPanel always fetches fresh live data instead of using cached s
   const api = initHomeHeroPanel({ root, storage, fetchFn });
   await api.setMode('live');
 
-  assert.deepEqual(fetchRequests, ['/home-hero-panel?mode=live']);
+  assert.deepEqual(fetchRequests, ['/home-hero-panel?mode=live&view=summary']);
   assert.equal(modeBadge.textContent, '#live');
   assert.equal(availableBalance.textContent, '$321.00');
   assert.equal(totalEarnings.textContent, '$32.10');

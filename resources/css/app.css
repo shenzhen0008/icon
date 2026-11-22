@@ -12,6 +12,32 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+[data-live-loading] [data-hero-value] {
+    position: relative;
+    visibility: hidden;
+}
+
+[data-live-loading] [data-hero-value]::after {
+    @apply animate-spin;
+    animation-duration: 3s;
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    margin-block: auto;
+    inline-size: 1em;
+    block-size: 1em;
+    border: 2px solid rgb(var(--theme-border));
+    border-block-start-color: currentColor;
+    border-radius: 50%;
+    visibility: visible;
+}
+
+[data-live-loading] #hero-available-balance::after {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+
 /* 全站前台流体字号：基于 rem 的文本/按钮/间距会随屏宽自适应。 */
 html {
     font-size: clamp(14.5px, calc(1.45vw + 7.2px), 16px);

@@ -14,19 +14,6 @@
     $modeLabel = $mode === 'demo'
       ? __('pages/income-records.mode.demo')
       : __('pages/income-records.mode.live');
-    $middleEllipsis = static function (?string $value, int $head = 3, int $tail = 3): string {
-      $text = trim((string) $value);
-      if ($text === '' || $text === '--') {
-        return '--';
-      }
-
-      $length = mb_strlen($text);
-      if ($length <= ($head + $tail + 4)) {
-        return $text;
-      }
-
-      return mb_substr($text, 0, $head).'....'.mb_substr($text, -$tail);
-    };
     $formatMobileTime = static function (?string $value): string {
       $text = trim((string) $value);
       if ($text === '' || $text === '--') {
@@ -87,10 +74,7 @@
                   : ($record['product_name'] ?? '--'));
             @endphp
             <tr class="border-t border-theme">
-              <td class="px-2 py-3 text-theme md:px-4" title="{{ $productName }}">
-                <span class="md:hidden">{{ $middleEllipsis($productName) }}</span>
-                <span class="hidden md:inline">{{ $productName }}</span>
-              </td>
+              <td class="px-2 py-3 text-theme break-words md:px-4" title="{{ $productName }}">{{ $productName }}</td>
               <td class="px-2 py-3 text-right text-emerald-300 md:px-4">{{ $record['profit'] ?? '0.00' }}</td>
               <td class="px-2 py-3 text-right text-theme-secondary md:px-4">{{ $record['rate_percent'] ?? '--' }}</td>
               <td class="px-2 py-3 text-right text-theme-secondary whitespace-nowrap overflow-hidden text-ellipsis md:px-4" title="{{ $record['settlement_at'] ?? '--' }}">

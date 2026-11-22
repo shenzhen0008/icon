@@ -221,6 +221,8 @@ fi
 
 $PHP_BIN artisan optimize:clear
 $PHP_BIN artisan optimize
+$PHP_BIN artisan filament:cache-components
+chown -R "$WEB_USER:$WEB_GROUP" bootstrap/cache/filament
 
 if [ "$INSTALL_SCHEDULER_CRON" = "1" ]; then
   if command -v crontab >/dev/null 2>&1; then

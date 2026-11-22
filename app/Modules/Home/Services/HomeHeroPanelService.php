@@ -115,6 +115,31 @@ class HomeHeroPanelService
      */
     private function resolveLive(?int $userId): array
     {
+        $summary = $this->resolveLiveSummary($userId);
+
+        if ($userId === null) {
+            return $summary + ['trade_records' => [], 'income_records' => []];
+        }
+
+        $tradeRecords = $this->tradeRecordQuery($userId)
+            ->limit(20)
+            ->get()
+            ->pipe(fn (Collection $ledgers): array => $this->mapTradeRecords($ledgers));
+
+        $incomeRows = $this->incomeRecordQuery($userId)
+            ->limit(50)
+            ->get();
+
+        $incomeRecords = $this->mapIncomeRecords($incomeRows);
+
+        return $summary + [
+            'trade_records' => $tradeRecords,
+            'income_records' => $incomeRecords,
+        ];
+    }
+
+    public function resolveLiveSummary(?int $userId): array
+    {
         if ($userId === null) {
             return [
                 'mode' => 'live',
@@ -122,8 +147,6 @@ class HomeHeroPanelService
                 'available_balance' => '0.00',
                 'total_earnings' => '0.00',
                 'earnings_24h' => '0.00',
-                'trade_records' => [],
-                'income_records' => [],
             ];
         }
 
@@ -150,25 +173,12 @@ class HomeHeroPanelService
             ->where('occurred_at', '>=', $windowStart)
             ->sum('amount');
 
-        $tradeRecords = $this->tradeRecordQuery($user->id)
-            ->limit(20)
-            ->get()
-            ->pipe(fn (Collection $ledgers): array => $this->mapTradeRecords($ledgers));
-
-        $incomeRows = $this->incomeRecordQuery($user->id)
-            ->limit(50)
-            ->get();
-
-        $incomeRecords = $this->mapIncomeRecords($incomeRows);
-
         return [
             'mode' => 'live',
             'badge' => '#live',
             'available_balance' => $this->formatMoney((float) $user->balance),
             'total_earnings' => $this->formatMoney($totalEarnings + $totalSavingsEarnings),
             'earnings_24h' => $this->formatMoney($earnings24h + $savingsEarnings24h),
-            'trade_records' => $tradeRecords,
-            'income_records' => $incomeRecords,
         ];
     }
 

@@ -9,6 +9,42 @@ bash scripts/deploy.sh
 
 注意：该脚本不会在 `git pull` 后自动触发。每次部署更新后需要手动执行一次。
 
+### 手工打包覆盖部署（非 Git）
+
+如果通过打包上传并覆盖服务器文件，发布包应排除以下服务器配置和运行时目录，并保留服务器上的现有内容：
+
+- `.env`：生产环境配置。
+- `storage/`：缓存、日志、会话和上传文件等运行时数据。
+- `bootstrap/cache/`：Laravel 生成的缓存文件；更新后按需由 Artisan 重新生成。
+
+如果由 `root` 解压或覆盖文件，部署后应将 Laravel 可写目录的所有权恢复给站点运行用户（本项目默认 `www`），不要把整个项目代码目录都改成该用户所有：
+
+```bash
+cd /www/wwwroot/your-domain.com
+chown -R www:www storage bootstrap/cache
+```
+
+更新后需要执行 Artisan 命令时，也使用站点运行用户，例如：
+
+```bash
+sudo -u www php artisan optimize:clear
+```
+
+手工覆盖部署后，用站点运行用户重建 Filament 组件缓存，避免前台请求重复扫描后台组件。运行 `scripts/deploy.sh` 时会自动生成这份缓存。
+
+```bash
+sudo -u www /www/server/php/83/bin/php artisan filament:cache-components
+```
+
+部署验收时确认可写目录没有意外的 `root` 所有者，并确认 `www` 可以写缓存目录：
+
+```bash
+find storage bootstrap/cache -not -user www -ls
+sudo -u www test -w storage/framework/cache/data && echo "cache writable"
+```
+
+不要用 `chmod 777` 规避权限问题；解压后由 `root` 新建的缓存子目录也必须归站点运行用户管理，否则计划任务可能无法创建文件缓存锁。
+
 ### PHP / 目录可配置说明
 `bash scripts/deploy.sh` 默认使用：
 - `PHP_BIN=/www/server/php/83/bin/php`
@@ -336,3 +372,43 @@ cd /Users/linke/Creator-social
 git remote set-url origin git@github.com:shenzhen0008/Creator-social.git
 git remote -v
 git push origin main
+
+
+用户协议和隐私协议批量改品牌名
+/privacy
+/terms
+
+最简单的修复就是把生产站 /privacy 和 /terms 的所有语言源文件里，精确匹配的 Zorai AI 批量替换为 Cryptoarb AI
+
+统计 /privacy 和 /terms 各语言源文件里精确匹配 Zorai AI 的次数，并列出每个命中文件。
+cd /www/wwwroot/cryptoarbai.com &&
+grep -oHF -- 'Zorai AI' resources/content/legal/{privacy,terms}.*.md |
+awk -F: '
+  { count[$1]++; total++ }
+  END {
+    for (file in count) printf "%3d 次  %s\n", count[file], file
+    printf "合计：%d 次，涉及 %d 个文件\n", total, length(count)
+  }
+'
+
+替换执行
+cd /www/wwwroot/cryptoarbai.com &&
+backup=$(mktemp -d /root/cryptoarbai-legal-backup.XXXXXX) &&
+cp -a resources/content/legal/{privacy,terms}.*.md "$backup/" &&
+echo "备份目录：$backup" &&
+grep -lZF -- 'Zorai AI' resources/content/legal/{privacy,terms}.*.md |
+  xargs -0 -r sed -i 's/Zorai AI/Cryptoarb AI/g'
+
+
+服务器拉取github
+cd /www/wwwroot/zorai.sbs
+git status --short --branch
+git pull --ff-only origin main
+
+清除 Blade 视图缓存并确认当前提交：
+php artisan view:clear
+git log -1 --oneline
+
+
+
+

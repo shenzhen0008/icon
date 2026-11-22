@@ -31,7 +31,14 @@
           >
             <div class="flex items-center justify-between gap-3">
               <p class="font-medium text-theme">{{ $position['name'] }}</p>
-              <span class="rounded-full border border-theme px-2 py-0.5 text-scale-micro text-theme-secondary" data-status-key="{{ $position['status'] }}">{{ $statusLabels[$position['status']] ?? $position['status'] }}</span>
+              <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-theme px-2 py-0.5 text-scale-micro text-theme-secondary" data-status-key="{{ $position['status'] }}">
+                @if ($position['is_frozen'] ?? false)
+                  <x-heroicon-o-no-symbol width="14" height="14" class="shrink-0 text-rose-600" aria-hidden="true" data-position-frozen />
+                  {{ $position['freeze_status_label'] ?? '' }}
+                @else
+                  {{ $statusLabels[$position['status']] ?? $position['status'] }}
+                @endif
+              </span>
             </div>
           </button>
 
