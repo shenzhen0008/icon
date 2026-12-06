@@ -19,7 +19,7 @@
     @endif
     class="mx-auto w-full max-w-4xl px-4 pb-4 pt-8 md:pb-8"
   >
-    <x-home.hero :payment-config="[]" :payment-assets="[]" :is-guest="$isGuest" :show-title="false" :show-subtitle="false" />
+    <x-home.hero :payment-config="[]" :payment-assets="[]" :is-guest="$isGuest" :show-title="false" :show-subtitle="false" :custom-balance-label="$customBalanceLabel" :custom-balance-amount="$customBalanceAmount" />
 
     <div class="space-y-5">
       <x-me.payment-method-panel />

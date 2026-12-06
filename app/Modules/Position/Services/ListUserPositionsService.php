@@ -57,8 +57,8 @@ class ListUserPositionsService
             'principal' => number_format((float) $position->principal, 2, '.', ''),
             'status' => $position->status,
             'is_frozen' => $position->frozen_at !== null,
-            'freeze_status_label' => $position->frozen_at !== null
-                && $position->latestFreezeOperation?->action_at->equalTo($position->frozen_at)
+            'freeze_status_label' => in_array($position->latestFreezeOperation?->action, ['freeze', 'edit'], true)
+                && $position->latestFreezeOperation->action_at->gte($position->frozen_at)
                     ? $position->latestFreezeOperation->status_label
                     : null,
             'recent_profits' => $recentProfitRowsByPosition[$position->id] ?? [],

@@ -65,6 +65,8 @@ class MyCenterController extends Controller
                     'principal' => number_format((float) collect($positions)->sum(fn (array $position): float => (float) $position['principal']), 2, '.', ''),
                     'balance' => number_format((float) $user->balance, 2, '.', ''),
                 ],
+                'customBalanceLabel' => $user->custom_balance_label,
+                'customBalanceAmount' => $user->custom_balance_amount,
                 'positions' => $positions,
             ]);
         }
@@ -87,6 +89,8 @@ class MyCenterController extends Controller
                 'principal' => '--',
                 'balance' => '--',
             ],
+            'customBalanceLabel' => null,
+            'customBalanceAmount' => null,
             'positions' => [],
         ]);
     }

@@ -175,6 +175,8 @@ CREATE TABLE `users` (
   `email_verified_at` timestamp NULL DEFAULT NULL,
   `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `balance` decimal(16,2) NOT NULL DEFAULT '0.00',
+  `custom_balance_label` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `custom_balance_amount` decimal(16,2) DEFAULT NULL,
   `invite_code` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `referrer_id` bigint(20) unsigned DEFAULT NULL,
   `is_admin` tinyint(1) NOT NULL DEFAULT '0',
@@ -443,6 +445,7 @@ CREATE TABLE `position_freeze_logs` (
   `action_at` datetime(6) NOT NULL,
   `effective_expires_at` datetime(6) NOT NULL,
   `status_label` varchar(12) DEFAULT NULL,
+  `detail_status_label` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `position_freeze_history_index` (`position_id`,`action_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -644,6 +647,10 @@ CREATE TABLE `balance_ledgers` (
   `amount` decimal(16,2) NOT NULL,
   `before_balance` decimal(16,2) NOT NULL,
   `after_balance` decimal(16,2) NOT NULL,
+  `admin_user_id` bigint(20) unsigned DEFAULT NULL,
+  `admin_trade_type` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `admin_trade_content` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `admin_income_product_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `biz_ref_type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
   `biz_ref_id` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
   `settlement_date` date DEFAULT NULL,
@@ -654,6 +661,7 @@ CREATE TABLE `balance_ledgers` (
   UNIQUE KEY `balance_ledgers_biz_unique` (`user_id`,`type`,`biz_ref_type`,`biz_ref_id`),
   KEY `balance_ledgers_user_id_settlement_date_index` (`user_id`,`settlement_date`),
   KEY `balance_ledgers_user_id_occurred_at_index` (`user_id`,`occurred_at`),
+  KEY `balance_ledgers_admin_user_id_index` (`admin_user_id`),
   CONSTRAINT `balance_ledgers_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

@@ -4,6 +4,7 @@ namespace Tests\Feature\Position;
 
 use App\Models\User;
 use App\Modules\Position\Models\Position;
+use App\Modules\Position\Services\ManagePositionFreezeService;
 use App\Modules\Product\Models\Product;
 use App\Modules\Settlement\Models\DailySettlement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,6 +88,42 @@ class PositionOrderPageTest extends TestCase
         $this->actingAs($anotherUser)
             ->get('/me/positions/'.$position->id)
             ->assertForbidden();
+    }
+
+    public function test_frozen_order_detail_shows_latest_freeze_text_as_escaped_plain_text(): void
+    {
+        $user = User::factory()->create();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $product = Product::query()->create(['name' => 'Frozen product', 'code' => 'FROZEN', 'unit_price' => 100, 'cycle_days' => 10]);
+        $position = Position::query()->create([
+            'user_id' => $user->id, 'product_id' => $product->id, 'principal' => 100,
+            'status' => 'open', 'opened_at' => now(),
+        ]);
+
+        $service = app(ManagePositionFreezeService::class);
+        $service->freeze($admin, $position->id, '审核中', 'Old reason', '冻结处理中');
+        $service->edit($admin, $position->id, '资料复核', '<b>Plain text only</b>', '自定义展示状态');
+
+        $this->actingAs($user)->get('/me/positions/'.$position->id)
+            ->assertOk()
+            ->assertSee('自定义展示状态')
+            ->assertDontSee(__('pages/positions.status.open'))
+            ->assertSee('&lt;b&gt;Plain text only&lt;/b&gt;', false)
+            ->assertDontSee('Old reason');
+
+        $this->actingAs($user)->get('/me/orders')->assertOk()->assertSee('资料复核');
+
+        $service->edit($admin, $position->id, '资料复核', '<b>Plain text only</b>');
+        $this->actingAs($user)->get('/me/positions/'.$position->id)
+            ->assertOk()
+            ->assertSee(__('pages/positions.status.open'))
+            ->assertDontSee('自定义展示状态');
+
+        $service->unfreeze($admin, $position->id);
+        $this->actingAs($user)->get('/me/positions/'.$position->id)
+            ->assertOk()
+            ->assertSee(__('pages/positions.status.open'))
+            ->assertDontSee('自定义展示状态');
     }
 
     public function test_position_order_page_returns_404_for_invalid_position_id(): void

@@ -87,7 +87,7 @@
         <tbody class="bg-theme-secondary/40">
           @forelse ($records as $record)
             <tr class="border-t border-theme">
-              <td class="px-2 py-3 text-theme md:px-4">{{ $eventTypeLabels[$record['event_type'] ?? ''] ?? ($record['event_type'] ?? '--') }}</td>
+              <td class="px-2 py-3 text-theme md:px-4">{{ !empty($record['event_type_is_custom']) ? ($record['event_type'] ?? '--') : ($eventTypeLabels[$record['event_type'] ?? ''] ?? ($record['event_type'] ?? '--')) }}</td>
               <td class="px-2 py-3 text-theme md:px-4" title="{{ $record['title'] ?? '--' }}">
                 <span class="md:hidden">{{ $middleEllipsis($record['title'] ?? '--') }}</span>
                 <span class="hidden md:inline">{{ $record['title'] ?? '--' }}</span>

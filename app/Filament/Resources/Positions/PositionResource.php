@@ -53,6 +53,7 @@ class PositionResource extends Resource
                     ->authorize(fn (Position $record): bool => Gate::allows('freeze', $record))
                     ->schema([
                         TextInput::make('status_label')->label('订单列表短说明')->trim()->required()->maxLength(12),
+                        TextInput::make('detail_status_label')->label('订单详情页自定义状态文案')->trim()->maxLength(50),
                         Textarea::make('reason')->label('订单详情页详细理由')->trim()->required()->maxLength(500),
                     ])
                     ->action(fn (Position $record, array $data) => self::changeFreeze($record, $data)),
@@ -60,6 +61,28 @@ class PositionResource extends Resource
                     ->visible(fn (Position $record): bool => $record->status === 'open' && $record->frozen_at !== null)
                     ->authorize(fn (Position $record): bool => Gate::allows('unfreeze', $record))
                     ->action(fn (Position $record) => self::changeFreeze($record, null)),
+                Action::make('editFreeze')->label('编辑冻结说明')->color('gray')
+                    ->visible(fn (Position $record): bool => $record->status === 'open' && $record->frozen_at !== null)
+                    ->authorize(fn (Position $record): bool => Gate::allows('freeze', $record))
+                    ->fillForm(fn (Position $record): array => $record->freezeLogs()
+                        ->whereIn('action', ['freeze', 'edit'])
+                        ->where('action_at', '>=', $record->frozen_at->format('Y-m-d H:i:s.u'))
+                        ->latest('id')
+                        ->first(['status_label', 'detail_status_label', 'reason'])
+                        ?->only(['status_label', 'detail_status_label', 'reason']) ?? [])
+                    ->schema([
+                        TextInput::make('status_label')->label('订单列表短说明')->trim()->required()->maxLength(12),
+                        TextInput::make('detail_status_label')->label('订单详情页自定义状态文案')->trim()->maxLength(50),
+                        Textarea::make('reason')->label('订单详情页详细理由')->trim()->required()->maxLength(500),
+                    ])
+                    ->action(function (Position $record, array $data): void {
+                        try {
+                            app(ManagePositionFreezeService::class)->edit(auth()->user(), $record->id, $data['status_label'], $data['reason'], $data['detail_status_label'] ?? null);
+                            Notification::make()->success()->title('冻结说明已更新')->send();
+                        } catch (ValidationException $exception) {
+                            Notification::make()->danger()->title($exception->getMessage())->send();
+                        }
+                    }),
             ]);
     }
 
@@ -72,7 +95,7 @@ class PositionResource extends Resource
             if ($data === null) {
                 $service->unfreeze($actor, $record->id);
             } else {
-                $service->freeze($actor, $record->id, $data['status_label'], $data['reason']);
+                $service->freeze($actor, $record->id, $data['status_label'], $data['reason'], $data['detail_status_label'] ?? null);
             }
         } catch (ValidationException $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();

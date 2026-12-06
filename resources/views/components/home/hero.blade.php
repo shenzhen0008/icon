@@ -7,6 +7,8 @@
     'showRecordButtons' => true,
     'heroPanelPayload' => null,
     'heroPanelPayloads' => null,
+    'customBalanceLabel' => null,
+    'customBalanceAmount' => null,
 ])
 
 @php
@@ -54,14 +56,29 @@
 
     <x-ui.metric-split-card
         wrapper-class="mt-3 rounded-xl border border-theme bg-theme-secondary/60 p-4"
+        :top-wrapper-class="filled($customBalanceLabel) && $customBalanceAmount !== null ? 'mb-3 border-b border-theme pb-0.75' : 'mb-3 border-b border-theme pb-3'"
     >
         <x-slot:top>
-            <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1">
                 <p class="min-w-0 truncate text-scale-body text-theme-secondary whitespace-nowrap">{{ __('pages/home.hero.available_balance') }}</p>
                 <p id="hero-available-balance" data-fit-number data-fit-number-min="12" data-hero-value class="max-w-full justify-self-end whitespace-nowrap font-mono text-scale-title font-semibold leading-none tabular-nums text-theme">
                     ${{ $availableBalance }}
                 </p>
                 <span id="hero-mode-badge" class="justify-self-end inline-flex w-14 justify-center rounded-lg border border-theme bg-theme-secondary/30 px-2 py-1 text-scale-micro text-theme">{{ __('pages/home.hero.mode_demo_badge') }}</span>
+                @if (filled($customBalanceLabel) && $customBalanceAmount !== null)
+                    <div data-custom-balance-row class="col-span-full h-fit self-center grid custom-balance-subgrid items-center gap-2 border-t border-theme pt-0.75">
+                        <p class="flex min-w-0 items-center gap-1.5 break-words text-scale-micro leading-tight text-theme-secondary">
+                            <svg data-custom-balance-warning role="img" aria-label="提示" viewBox="0 0 24 24" class="size-3 shrink-0 scale-125">
+                                <path d="M12 3 2.5 20.5h19L12 3Z" fill="#facc15" stroke="#a16207" stroke-linejoin="round" stroke-width="1.5" />
+                                <path d="M12 9v5" stroke="#713f12" stroke-linecap="round" stroke-width="2" />
+                                <circle cx="12" cy="17" r="1.1" fill="#713f12" />
+                            </svg>
+                            <span>{{ $customBalanceLabel }}</span>
+                        </p>
+                        <p class="justify-self-end whitespace-nowrap font-mono text-scale-micro leading-tight font-medium tabular-nums text-theme">${{ number_format((float) $customBalanceAmount, 2, '.', ',') }}</p>
+                        <span aria-hidden="true"></span>
+                    </div>
+                @endif
             </div>
         </x-slot:top>
         <x-slot:left>

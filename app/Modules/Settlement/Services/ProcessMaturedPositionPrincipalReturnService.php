@@ -5,6 +5,7 @@ namespace App\Modules\Settlement\Services;
 use App\Models\User;
 use App\Modules\Balance\Models\BalanceLedger;
 use App\Modules\Position\Models\Position;
+use App\Modules\Position\Models\PositionFreezeLog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -63,7 +64,7 @@ class ProcessMaturedPositionPrincipalReturnService
             $timezone = (string) config('settlement.timezone', 'Asia/Shanghai');
             $settlementCutoff = Carbon::createFromFormat('Y-m-d', $date, $timezone)->endOfDay();
             if ($maturityAt->greaterThan($settlementCutoff)
-                || ($maturityAt->isFuture() && $position->freezeLogs()->exists())) {
+                || ($maturityAt->isFuture() && $position->freezeLogs()->where('action', '!=', PositionFreezeLog::EDIT)->exists())) {
                 return false;
             }
 

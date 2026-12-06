@@ -103,6 +103,11 @@ html {
 .border-theme { border-color: rgb(var(--theme-border)); }
 .shadow-theme { --tw-shadow-color: rgb(var(--theme-primary) / 0.1); --tw-shadow: var(--tw-shadow-colored); }
 
+.custom-balance-subgrid {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: subgrid;
+}
+
 .home-data-panel {
     overflow: hidden;
     border-radius: 1rem;

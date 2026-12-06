@@ -152,7 +152,7 @@ class DailySettlementService
                 ->orderByDesc('id')
                 ->first();
 
-            if ($operation !== null && ($operation->action === PositionFreezeLog::FREEZE
+            if ($operation !== null && (in_array($operation->action, [PositionFreezeLog::FREEZE, PositionFreezeLog::EDIT], true)
                 || $operation->effective_expires_at->lte($evaluatedAt))) {
                 return;
             }

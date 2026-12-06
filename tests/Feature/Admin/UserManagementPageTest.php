@@ -29,6 +29,33 @@ class UserManagementPageTest extends AdminPanelTestCase
         $this->assertNull($user->fresh()->user_level);
     }
 
+    public function test_admin_can_set_custom_balance_display_from_balance_field_action(): void
+    {
+        $user = User::factory()->create(['balance' => '100.00']);
+
+        $form = Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->assertFormComponentActionExists('custom_balance_actions', 'set_custom_balance_display')
+            ->assertFormComponentActionExists('custom_balance_actions', 'clear_custom_balance_display')
+            ->callFormComponentAction('custom_balance_actions', 'set_custom_balance_display', data: [
+                'custom_balance_label' => '<b>冻结金额</b>',
+                'custom_balance_amount' => '25.50',
+            ])
+            ->assertHasNoFormComponentActionErrors();
+
+        $this->assertSame('100.00', $user->fresh()->balance);
+        $this->assertSame('<b>冻结金额</b>', $user->fresh()->custom_balance_label);
+        $this->assertSame('25.50', $user->fresh()->custom_balance_amount);
+        $this->assertDatabaseCount('balance_ledgers', 0);
+
+        $form->callFormComponentAction('custom_balance_actions', 'clear_custom_balance_display')
+            ->assertHasNoFormComponentActionErrors();
+
+        $this->assertSame('100.00', $user->fresh()->balance);
+        $this->assertNull($user->fresh()->custom_balance_label);
+        $this->assertNull($user->fresh()->custom_balance_amount);
+        $this->assertDatabaseCount('balance_ledgers', 0);
+    }
+
     public function test_non_admin_cannot_access_user_level_editor(): void
     {
         $user = User::factory()->create(['is_admin' => false]);
@@ -79,12 +106,15 @@ class UserManagementPageTest extends AdminPanelTestCase
         $this->get('/admin/users/create')
             ->assertOk()
             ->assertSee('备注')
+            ->assertDontSee('设置自定义展示金额')
             ->assertDontSee('昵称')
             ->assertDontSee('邮箱')
             ->assertDontSee('邮箱验证时间');
         $this->get('/admin/users/'.$user->id.'/edit')
             ->assertOk()
             ->assertSee('备注')
+            ->assertSee('余额(USDT)')
+            ->assertSee('设置自定义展示金额')
             ->assertDontSee('昵称')
             ->assertDontSee('邮箱')
             ->assertDontSee('邮箱验证时间');

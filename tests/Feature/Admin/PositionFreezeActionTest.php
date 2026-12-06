@@ -29,9 +29,14 @@ class PositionFreezeActionTest extends AdminPanelTestCase
 
         $this->get('/admin/positions')->assertOk();
         $table = Livewire::test(ListPositions::class)
-            ->callAction(TestAction::make('freeze')->table($position), data: ['status_label' => '审核中', 'reason' => 'Review'])
+            ->callAction(TestAction::make('freeze')->table($position), data: ['status_label' => '审核中', 'detail_status_label' => '订单暂缓处理', 'reason' => 'Review'])
             ->assertHasNoErrors();
         $this->assertNotNull($position->refresh()->frozen_at);
+        Livewire::test(ListPositions::class)
+            ->callAction(TestAction::make('editFreeze')->table($position), data: ['status_label' => '资料复核', 'detail_status_label' => '系统维护中', 'reason' => 'Updated reason'])
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('position_freeze_logs', ['position_id' => $position->id, 'action' => 'edit', 'status_label' => '资料复核', 'reason' => 'Updated reason']);
+        $this->assertDatabaseHas('position_freeze_logs', ['position_id' => $position->id, 'action' => 'edit', 'detail_status_label' => '系统维护中']);
         $table->callAction(TestAction::make('unfreeze')->table($position))->assertHasNoErrors();
         $this->assertNull($position->refresh()->frozen_at);
     }

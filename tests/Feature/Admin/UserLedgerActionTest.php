@@ -3,12 +3,16 @@
 namespace Tests\Feature\Admin;
 
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Filament\Resources\Users\Pages\EditUser;
 use App\Models\User;
 use App\Modules\Balance\Models\AdminReservationFundOrder as Order;
+use App\Modules\Balance\Models\BalanceLedger;
+use App\Modules\Balance\Services\AdjustUserBalanceService;
 use App\Modules\Balance\Services\CreateAdminReservationFundOrderService;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 class UserLedgerActionTest extends AdminPanelTestCase
@@ -55,6 +59,110 @@ class UserLedgerActionTest extends AdminPanelTestCase
 
         $this->assertDatabaseCount('admin_reservation_fund_orders', 0);
         $this->assertDatabaseCount('balance_ledgers', 0);
+    }
+
+    public function test_admin_balance_adjustment_updates_balance_and_both_frontend_records(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $user = User::factory()->create(['balance' => '100.00']);
+        $this->actingAs($admin);
+
+        Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->callAction(TestAction::make('adjust_balance'), data: [
+                'direction' => 'credit',
+                'amount' => '12.35',
+                'trade_type' => '活动奖励',
+                'trade_content' => '周末活动奖励',
+                'income_product_name' => '活动奖励',
+            ])
+            ->assertHasNoErrors();
+
+        $this->assertSame('112.35', $user->fresh()->balance);
+        $credit = BalanceLedger::query()->sole();
+        $this->assertSame($admin->id, $credit->admin_user_id);
+        $this->assertSame('112.35', $credit->after_balance);
+
+        $this->actingAs($user)
+            ->get('/home/hero-panel/trade-records?locale=en')
+            ->assertOk()
+            ->assertSee('活动奖励')
+            ->assertSee('周末活动奖励');
+        $this->actingAs($user)
+            ->get('/home/hero-panel/income-records?locale=en')
+            ->assertOk()
+            ->assertSee('活动奖励')
+            ->assertSee('12.35');
+
+        $this->actingAs($admin);
+        Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->callAction(TestAction::make('adjust_balance'), data: [
+                'direction' => 'debit',
+                'amount' => '4.00',
+                'trade_type' => '余额扣除',
+                'trade_content' => '故障补偿撤回',
+                'income_product_name' => '故障补偿撤回',
+            ])
+            ->assertHasNoErrors();
+
+        $this->assertSame('108.35', $user->fresh()->balance);
+        $this->assertDatabaseHas('balance_ledgers', [
+            'user_id' => $user->id,
+            'type' => BalanceLedger::ADMIN_ADJUSTMENT_DEBIT,
+            'amount' => '-4.00',
+            'admin_income_product_name' => '故障补偿撤回',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/home/hero-panel/trade-records?locale=en')
+            ->assertOk()
+            ->assertSee('余额扣除')
+            ->assertSee('故障补偿撤回')
+            ->assertSee('-4.00');
+        $this->actingAs($user)
+            ->get('/home/hero-panel/income-records?locale=en')
+            ->assertOk()
+            ->assertSee('故障补偿撤回')
+            ->assertSee('-4.00');
+    }
+
+    public function test_balance_adjustment_rejects_invalid_or_overdrawn_amounts(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $user = User::factory()->create(['balance' => '5.00']);
+
+        foreach ([
+            ['direction' => 'debit', 'amount' => '6.00'],
+            ['direction' => 'credit', 'amount' => '-1'],
+        ] as $invalidAdjustment) {
+            try {
+                app(AdjustUserBalanceService::class)->handle($admin, $user->id, $invalidAdjustment + [
+                    'trade_type' => '余额调整',
+                    'trade_content' => '测试记录',
+                    'income_product_name' => '测试记录',
+                ]);
+                $this->fail('The invalid adjustment should have been rejected.');
+            } catch (ValidationException) {
+                $this->assertSame('5.00', $user->fresh()->balance);
+                $this->assertDatabaseCount('balance_ledgers', 0);
+            }
+        }
+
+    }
+
+    public function test_non_admin_cannot_adjust_user_balance(): void
+    {
+        $user = User::factory()->create();
+
+        try {
+            app(AdjustUserBalanceService::class)->handle($user, $user->id, [
+                'direction' => 'credit', 'amount' => '1.00', 'trade_type' => '奖励',
+                'trade_content' => '活动奖励', 'income_product_name' => '活动奖励',
+            ]);
+            $this->fail('The non-admin should have been denied.');
+        } catch (AuthorizationException) {
+            $this->assertSame('0.00', $user->fresh()->balance);
+            $this->assertDatabaseCount('balance_ledgers', 0);
+        }
     }
 
     public function test_non_admin_cannot_access_the_user_table_or_create_an_order(): void

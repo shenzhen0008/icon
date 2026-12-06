@@ -46,12 +46,12 @@ class PositionOrderPageController extends Controller
 
         $expireAt = $position->effectiveExpiresAt();
         $isFrozen = $position->frozen_at !== null;
-        $freezeReason = $isFrozen
+        $freezeDetails = $isFrozen
             ? $position->freezeLogs()
-                ->where('action', PositionFreezeLog::FREEZE)
-                ->where('action_at', $position->frozen_at->format('Y-m-d H:i:s.u'))
+                ->whereIn('action', [PositionFreezeLog::FREEZE, PositionFreezeLog::EDIT])
+                ->where('action_at', '>=', $position->frozen_at->format('Y-m-d H:i:s.u'))
                 ->latest('id')
-                ->value('reason')
+                ->first(['status_label', 'detail_status_label', 'reason'])
             : null;
 
         return view('positions.show', [
@@ -66,7 +66,9 @@ class PositionOrderPageController extends Controller
                 'total_profit' => number_format($totalProfit, 2, '.', '').'USDT',
                 'status' => $position->status,
                 'is_frozen' => $isFrozen,
-                'freeze_reason' => $freezeReason,
+                'freeze_reason' => $freezeDetails?->reason,
+                'freeze_status_label' => $freezeDetails?->status_label,
+                'detail_status_label' => $freezeDetails?->detail_status_label,
                 'opened_at' => $position->opened_at?->translatedFormat('F j, Y g:i:s A') ?? '--',
                 'expire_at' => $expireAt?->translatedFormat('F j, Y g:i:s A') ?? '--',
                 'product_icon_path' => $position->product?->product_icon_path,

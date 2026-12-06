@@ -28,6 +28,8 @@ class HomeHeroPanelService
         'principal_return_credit',
         'withdrawal_debit',
         'withdrawal_refund',
+        BalanceLedger::ADMIN_ADJUSTMENT_CREDIT,
+        BalanceLedger::ADMIN_ADJUSTMENT_DEBIT,
     ];
 
     /**
@@ -246,8 +248,17 @@ class HomeHeroPanelService
                 NULL as product_id, fund_orders.name as product_name, balance_ledgers.amount as profit,
                 NULL as rate, NULL as settlement_date, balance_ledgers.occurred_at as occurred_at');
 
+        $adminAdjustmentQuery = BalanceLedger::query()
+            ->where('balance_ledgers.user_id', $userId)
+            ->where('balance_ledgers.biz_ref_type', BalanceLedger::ADMIN_ADJUSTMENT_REFERENCE)
+            ->whereIn('balance_ledgers.type', [BalanceLedger::ADMIN_ADJUSTMENT_CREDIT, BalanceLedger::ADMIN_ADJUSTMENT_DEBIT])
+            ->selectRaw("'admin_balance_adjustment' as income_type, balance_ledgers.id as sort_id,
+                NULL as product_id, balance_ledgers.admin_income_product_name as product_name,
+                balance_ledgers.amount as profit, NULL as rate, NULL as settlement_date,
+                balance_ledgers.occurred_at as occurred_at");
+
         return DB::query()
-            ->fromSub($settlementQuery->unionAll($commissionQuery)->unionAll($savingsQuery)->unionAll($fundQuery), 'income_records')
+            ->fromSub($settlementQuery->unionAll($commissionQuery)->unionAll($savingsQuery)->unionAll($fundQuery)->unionAll($adminAdjustmentQuery), 'income_records')
             ->orderByDesc('occurred_at')
             ->orderByDesc('sort_id');
     }
@@ -420,14 +431,14 @@ class HomeHeroPanelService
                     'purchase_debit' => [
                         'event_type' => 'purchase_debit',
                         'title' => $this->productTranslationService->resolveName($positions->get((string) $ledger->biz_ref_id)?->product, emptyFallback: '--'),
-                        'amount' => $this->formatMoney(abs((float) $ledger->amount)),
+                        'amount' => $this->formatMoney((float) $ledger->amount),
                         'status' => 'completed',
                         'occurred_at' => $occurredAt,
                     ],
                     'principal_return_credit' => [
                         'event_type' => 'principal_return_credit',
                         'title' => $this->productTranslationService->resolveName($positions->get((string) $ledger->biz_ref_id)?->product, emptyFallback: '--'),
-                        'amount' => $this->formatMoney(abs((float) $ledger->amount)),
+                        'amount' => $this->formatMoney((float) $ledger->amount),
                         'status' => 'completed',
                         'occurred_at' => $occurredAt,
                     ],
@@ -436,21 +447,29 @@ class HomeHeroPanelService
                         'title' => __('pages/trade-records.withdrawal_to', [
                             'address' => (string) ($withdrawalRequests->get((string) $ledger->biz_ref_id)?->destination_address ?? '--'),
                         ]),
-                        'amount' => $this->formatMoney(abs((float) $ledger->amount)),
+                        'amount' => $this->formatMoney((float) $ledger->amount),
                         'status' => (string) ($withdrawalRequests->get((string) $ledger->biz_ref_id)?->status ?? 'pending'),
                         'occurred_at' => $occurredAt,
                     ],
                     'withdrawal_refund' => [
                         'event_type' => 'withdrawal_refund',
                         'title' => __('pages/trade-records.withdrawal_refund_title'),
-                        'amount' => $this->formatMoney(abs((float) $ledger->amount)),
+                        'amount' => $this->formatMoney((float) $ledger->amount),
                         'status' => 'refunded',
+                        'occurred_at' => $occurredAt,
+                    ],
+                    BalanceLedger::ADMIN_ADJUSTMENT_CREDIT, BalanceLedger::ADMIN_ADJUSTMENT_DEBIT => [
+                        'event_type' => (string) $ledger->admin_trade_type,
+                        'event_type_is_custom' => true,
+                        'title' => (string) $ledger->admin_trade_content,
+                        'amount' => $this->formatMoney((float) $ledger->amount),
+                        'status' => 'completed',
                         'occurred_at' => $occurredAt,
                     ],
                     default => [
                         'event_type' => (string) $ledger->type,
                         'title' => '--',
-                        'amount' => $this->formatMoney(abs((float) $ledger->amount)),
+                        'amount' => $this->formatMoney((float) $ledger->amount),
                         'status' => '--',
                         'occurred_at' => $occurredAt,
                     ],

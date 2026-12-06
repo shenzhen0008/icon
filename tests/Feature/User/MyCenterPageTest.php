@@ -114,6 +114,32 @@ class MyCenterPageTest extends TestCase
             ->assertDontSee('设置密码并注册');
     }
 
+    public function test_my_center_shows_admin_custom_balance_display_as_escaped_text(): void
+    {
+        $user = User::factory()->create([
+            'balance' => '100.00',
+            'custom_balance_label' => '<b>冻结金额</b>',
+            'custom_balance_amount' => '25.50',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/me')
+            ->assertOk()
+            ->assertSee('&lt;b&gt;冻结金额&lt;/b&gt;', false)
+            ->assertSee('data-custom-balance-warning', false)
+            ->assertSee('scale-125', false)
+            ->assertSee('data-custom-balance-row', false)
+            ->assertSee('custom-balance-subgrid', false)
+            ->assertSee('h-fit self-center', false)
+            ->assertSee('border-t border-theme pt-0.75', false)
+            ->assertSee('border-b border-theme pb-0.75', false)
+            ->assertSee('gap-y-1', false)
+            ->assertSee('leading-tight', false)
+            ->assertSee('viewBox="0 0 24 24"', false)
+            ->assertSee('fill="#facc15"', false)
+            ->assertSee('$25.50');
+    }
+
     public function test_my_center_temporarily_hides_bank_card_payment_option(): void
     {
         $user = User::factory()->create();

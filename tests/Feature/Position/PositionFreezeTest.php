@@ -147,4 +147,52 @@ class PositionFreezeTest extends TestCase
         $this->expectException(ValidationException::class);
         app(ManagePositionFreezeService::class)->freeze(User::factory()->create(['is_admin' => true]), $position->id, '审核中', '   ');
     }
+
+    public function test_admin_can_edit_frozen_details_without_changing_freeze_or_expiry_and_history_is_kept(): void
+    {
+        $position = $this->position();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $service = app(ManagePositionFreezeService::class);
+
+        $this->travelTo(now()->parse('2026-11-04 09:00:00'));
+        $position = $service->freeze($admin, $position->id, '审核中', 'Old reason');
+        $frozenAt = $position->frozen_at->toDateTimeString();
+        $expiresAt = $position->current_expires_at->toDateTimeString();
+
+        $service->edit($admin, $position->id, '资料复核', '<b>New reason</b>', '订单暂缓处理');
+
+        $this->assertSame($frozenAt, $position->refresh()->frozen_at->toDateTimeString());
+        $this->assertSame($expiresAt, $position->current_expires_at->toDateTimeString());
+        $this->assertSame('open', $position->status);
+        $this->assertDatabaseCount('position_freeze_logs', 2);
+        $this->assertDatabaseHas('position_freeze_logs', ['position_id' => $position->id, 'action' => 'freeze', 'reason' => 'Old reason']);
+        $this->assertDatabaseHas('position_freeze_logs', ['position_id' => $position->id, 'action' => 'edit', 'status_label' => '资料复核', 'detail_status_label' => '订单暂缓处理', 'reason' => '<b>New reason</b>']);
+
+        $position->product()->update(['rate_min_percent' => 1, 'rate_max_percent' => 2]);
+        app(DailySettlementService::class)->settleByProductAndDate($position->product_id, now()->toDateString());
+        $this->assertDatabaseCount('daily_settlements', 0);
+    }
+
+    public function test_only_admin_can_edit_frozen_details(): void
+    {
+        $position = $this->position();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->travelTo(now()->parse('2026-11-04 09:00:00'));
+        app(ManagePositionFreezeService::class)->freeze($admin, $position->id, '审核中', 'Review');
+
+        $this->expectException(AuthorizationException::class);
+        app(ManagePositionFreezeService::class)->edit($position->user, $position->id, '审核中', 'Review', '自定义状态');
+    }
+
+    public function test_custom_detail_status_label_is_limited_to_50_characters(): void
+    {
+        $position = $this->position();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $service = app(ManagePositionFreezeService::class);
+        $this->travelTo(now()->parse('2026-11-04 09:00:00'));
+        $service->freeze($admin, $position->id, '审核中', 'Review');
+
+        $this->expectException(ValidationException::class);
+        $service->edit($admin, $position->id, '审核中', 'Review', str_repeat('长', 51));
+    }
 }

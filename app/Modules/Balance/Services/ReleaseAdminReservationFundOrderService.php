@@ -4,6 +4,7 @@ namespace App\Modules\Balance\Services;
 
 use App\Models\User;
 use App\Modules\Balance\Models\AdminReservationFundOrder;
+use App\Modules\Balance\Models\BalanceLedger;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -11,8 +12,6 @@ use Illuminate\Validation\ValidationException;
 
 class ReleaseAdminReservationFundOrderService
 {
-    private const MAX_BALANCE = '99999999999999.99';
-
     public function handle(User $actor, int $userId, int $orderId): void
     {
         Gate::forUser($actor)->authorize('access-admin');
@@ -30,7 +29,7 @@ class ReleaseAdminReservationFundOrderService
 
             $before = BigDecimal::of($user->balance);
             $after = $before->plus($order->amount);
-            if ($after->isGreaterThan(self::MAX_BALANCE)) {
+            if ($after->isGreaterThan(BalanceLedger::MAX_BALANCE)) {
                 throw ValidationException::withMessages(['order_id' => '解冻后的余额超过允许上限。']);
             }
 

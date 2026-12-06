@@ -68,10 +68,13 @@
                 \App\Modules\Balance\Models\AdminReservationFundOrder::DEBIT,
                 \App\Modules\Balance\Models\AdminReservationFundOrder::RELEASE,
               ], true);
-              $productName = $incomeTypeLabels[$incomeType]
+              $isAdminAdjustment = $incomeType === 'admin_balance_adjustment';
+              $productName = $isAdminAdjustment
+                ? ($record['product_name'] ?? '--')
+                : ($incomeTypeLabels[$incomeType]
                 ?? (! $isFundMovement && ($record['product_name'] ?? '') === __('pages/income-records.income_type.referral_commission_legacy_name')
                   ? __('pages/income-records.income_type.referral_commission')
-                  : ($record['product_name'] ?? '--'));
+                  : ($record['product_name'] ?? '--')));
             @endphp
             <tr class="border-t border-theme">
               <td class="px-2 py-3 text-theme break-words md:px-4" title="{{ $productName }}">{{ $productName }}</td>

@@ -17,6 +17,9 @@
       'redeeming' => __('pages/positions.status.redeeming'),
       'redeemed' => __('pages/positions.status.redeemed'),
     ];
+    $displayStatus = $position['is_frozen'] && filled($position['detail_status_label'])
+      ? $position['detail_status_label']
+      : ($statusLabels[$position['status']] ?? $position['status']);
   @endphp
 
   <main class="mx-auto w-full max-w-4xl px-4 pb-4 pt-6 md:pb-8 md:pt-8">
@@ -52,7 +55,12 @@
       @if ($position['is_frozen'])
         <div class="mt-4 flex items-start gap-3 rounded-xl border border-theme bg-rose-200 p-4 text-scale-body text-rose-900" data-position-frozen>
           <x-heroicon-o-no-symbol width="24" height="24" class="shrink-0" aria-hidden="true" />
-          <p class="min-w-0 whitespace-pre-wrap break-words text-scale-micro font-semibold">{{ $position['freeze_reason'] }}</p>
+          <div class="min-w-0 text-scale-micro">
+            @if ($position['freeze_status_label'])
+              <p class="font-semibold">{{ $position['freeze_status_label'] }}</p>
+            @endif
+            <p class="whitespace-pre-wrap break-words">{{ $position['freeze_reason'] }}</p>
+          </div>
         </div>
       @endif
 
@@ -100,7 +108,7 @@
         </div>
         <div class="flex items-center justify-between gap-3 px-4 py-3">
           <dt class="text-theme-secondary">{{ __('pages/positions.labels.order_status') }}</dt>
-          <dd class="text-right text-theme">{{ $statusLabels[$position['status']] ?? $position['status'] }}</dd>
+          <dd class="text-right text-theme">{{ $displayStatus }}</dd>
         </div>
         <div class="px-4 py-3">
           <div class="mt-2.5 rounded-2xl border border-theme bg-theme-secondary/20 px-2 py-[0.1rem]">

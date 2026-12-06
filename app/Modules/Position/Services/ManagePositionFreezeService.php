@@ -12,9 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class ManagePositionFreezeService
 {
-    public function freeze(User $actor, int $positionId, string $statusLabel, string $reason): Position
+    public function freeze(User $actor, int $positionId, string $statusLabel, string $reason, ?string $detailStatusLabel = null): Position
     {
-        return $this->change($actor, $positionId, PositionFreezeLog::FREEZE, trim($statusLabel), trim($reason));
+        return $this->change($actor, $positionId, PositionFreezeLog::FREEZE, trim($statusLabel), trim($reason), $detailStatusLabel === null ? null : trim($detailStatusLabel));
     }
 
     public function unfreeze(User $actor, int $positionId): Position
@@ -22,18 +22,56 @@ class ManagePositionFreezeService
         return $this->change($actor, $positionId, PositionFreezeLog::UNFREEZE, null, null);
     }
 
-    private function change(User $actor, int $positionId, string $action, ?string $statusLabel, ?string $reason): Position
+    public function edit(User $actor, int $positionId, string $statusLabel, string $reason, ?string $detailStatusLabel = null): Position
     {
-        return DB::transaction(function () use ($actor, $positionId, $action, $statusLabel, $reason): Position {
+        return DB::transaction(function () use ($actor, $positionId, $statusLabel, $reason, $detailStatusLabel): Position {
+            $position = Position::query()->lockForUpdate()->findOrFail($positionId);
+            Gate::forUser($actor)->authorize('freeze', $position);
+
+            $data = Validator::make(['status_label' => $statusLabel, 'reason' => $reason, 'detail_status_label' => $detailStatusLabel], [
+                'status_label' => ['required', 'string', 'max:12'],
+                'reason' => ['required', 'string', 'max:500'],
+                'detail_status_label' => ['nullable', 'string', 'max:50'],
+            ])->validate();
+
+            if ($position->status !== 'open' || $position->frozen_at === null) {
+                throw ValidationException::withMessages(['position' => '订单当前未冻结，请刷新后重试。']);
+            }
+
+            $at = now('UTC');
+            $freeze = $position->freezeLogs()
+                ->where('action', PositionFreezeLog::FREEZE)
+                ->where('action_at', $position->frozen_at->format('Y-m-d H:i:s.u'))
+                ->latest('id')
+                ->firstOrFail();
+
+            $position->freezeLogs()->create([
+                'admin_user_id' => $actor->getKey(),
+                'action' => PositionFreezeLog::EDIT,
+                'status_label' => trim($statusLabel),
+                'detail_status_label' => isset($data['detail_status_label']) ? trim($data['detail_status_label']) : null,
+                'reason' => trim($reason),
+                'action_at' => $at,
+                'effective_expires_at' => $freeze->effective_expires_at,
+            ]);
+
+            return $position->refresh();
+        }, 3);
+    }
+
+    private function change(User $actor, int $positionId, string $action, ?string $statusLabel, ?string $reason, ?string $detailStatusLabel = null): Position
+    {
+        return DB::transaction(function () use ($actor, $positionId, $action, $statusLabel, $reason, $detailStatusLabel): Position {
             $position = Position::query()->lockForUpdate()->findOrFail($positionId);
             Gate::forUser($actor)->authorize($action, $position);
 
             $freezing = $action === PositionFreezeLog::FREEZE;
 
             if ($freezing) {
-                Validator::make(['status_label' => $statusLabel, 'reason' => $reason], [
+                Validator::make(['status_label' => $statusLabel, 'reason' => $reason, 'detail_status_label' => $detailStatusLabel], [
                     'status_label' => ['required', 'string', 'max:12'],
                     'reason' => ['required', 'string', 'max:500'],
+                    'detail_status_label' => ['nullable', 'string', 'max:50'],
                 ])->validate();
             }
 
@@ -62,6 +100,7 @@ class ManagePositionFreezeService
                 'admin_user_id' => $actor->getKey(),
                 'action' => $action,
                 'status_label' => $statusLabel,
+                'detail_status_label' => $detailStatusLabel,
                 'reason' => $reason,
                 'action_at' => $at,
                 'effective_expires_at' => $expiresAt,

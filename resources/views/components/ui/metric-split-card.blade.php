@@ -3,6 +3,7 @@
     'showRight' => true,
     'useSplitLayout' => true,
     'wrapperClass' => 'mt-5 rounded-xl border border-theme bg-theme-secondary/60 p-4',
+    'topWrapperClass' => 'mb-3 border-b border-theme pb-3',
 ])
 
 @php
@@ -13,7 +14,7 @@
     @if ($showLeft || $showRight)
         <div {{ $attributes->class([$wrapperClass]) }}>
             @isset($top)
-                <div class="mb-3 border-b border-theme pb-3">
+                <div class="{{ $topWrapperClass }}">
                     {{ $top }}
                 </div>
             @endisset
