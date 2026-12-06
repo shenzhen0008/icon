@@ -14,19 +14,6 @@
     $modeLabel = $mode === 'demo'
       ? __('pages/trade-records.mode.demo')
       : __('pages/trade-records.mode.live');
-    $middleEllipsis = static function (?string $value, int $head = 3, int $tail = 3): string {
-      $text = trim((string) $value);
-      if ($text === '' || $text === '--') {
-        return '--';
-      }
-
-      $length = mb_strlen($text);
-      if ($length <= ($head + $tail + 4)) {
-        return $text;
-      }
-
-      return mb_substr($text, 0, $head).'....'.mb_substr($text, -$tail);
-    };
     $formatMobileTime = static function (?string $value): string {
       $text = trim((string) $value);
       if ($text === '' || $text === '--') {
@@ -87,11 +74,8 @@
         <tbody class="bg-theme-secondary/40">
           @forelse ($records as $record)
             <tr class="border-t border-theme">
-              <td class="px-2 py-3 text-theme md:px-4">{{ !empty($record['event_type_is_custom']) ? ($record['event_type'] ?? '--') : ($eventTypeLabels[$record['event_type'] ?? ''] ?? ($record['event_type'] ?? '--')) }}</td>
-              <td class="px-2 py-3 text-theme md:px-4" title="{{ $record['title'] ?? '--' }}">
-                <span class="md:hidden">{{ $middleEllipsis($record['title'] ?? '--') }}</span>
-                <span class="hidden md:inline">{{ $record['title'] ?? '--' }}</span>
-              </td>
+              <td class="px-2 py-3 text-theme break-words md:px-4">{{ !empty($record['event_type_is_custom']) ? ($record['event_type'] ?? '--') : ($eventTypeLabels[$record['event_type'] ?? ''] ?? ($record['event_type'] ?? '--')) }}</td>
+              <td class="px-2 py-3 text-theme break-words md:px-4" title="{{ $record['title'] ?? '--' }}">{{ $record['title'] ?? '--' }}</td>
               <td class="px-2 py-3 text-right text-theme md:px-4">{{ $record['amount'] ?? '0.00' }}</td>
               <td class="px-2 py-3 text-center text-theme-secondary md:px-4">{{ $statusLabels[$record['status'] ?? ''] ?? ($record['status'] ?? '--') }}</td>
               <td class="px-2 py-3 text-right text-theme-secondary whitespace-nowrap overflow-hidden text-ellipsis md:px-4" title="{{ $record['occurred_at'] ?? '--' }}">

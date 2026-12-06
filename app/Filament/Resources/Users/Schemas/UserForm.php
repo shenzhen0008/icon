@@ -47,6 +47,7 @@ class UserForm
                                 ->icon(Heroicon::OutlinedPencilSquare)
                                 ->color('warning')
                                 ->button()
+                                ->modalDescription('此功能仅供前台展示，不会冻结或扣除用户实际余额，也不会产生账目记录。')
                                 ->visible(fn (?User $record): bool => $record?->exists ?? false)
                                 ->schema([
                                     TextInput::make('custom_balance_label')->label('展示标题')->required()->maxLength(255),

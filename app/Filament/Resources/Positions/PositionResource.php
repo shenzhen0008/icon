@@ -10,6 +10,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Callout;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -52,9 +53,19 @@ class PositionResource extends Resource
                     ->visible(fn (Position $record): bool => $record->status === 'open' && $record->frozen_at === null)
                     ->authorize(fn (Position $record): bool => Gate::allows('freeze', $record))
                     ->schema([
-                        TextInput::make('status_label')->label('订单列表短说明')->trim()->required()->maxLength(12),
-                        TextInput::make('detail_status_label')->label('订单详情页自定义状态文案')->trim()->maxLength(50),
-                        Textarea::make('reason')->label('订单详情页详细理由')->trim()->required()->maxLength(500),
+                        TextInput::make('status_label')->label('订单列表短说明')
+                            ->helperText('显示在用户端「我的订单」列表中该订单的冻结状态标记。')
+                            ->trim()->required()->maxLength(12),
+                        TextInput::make('detail_status_label')->label('订单详情页自定义状态文案')
+                            ->helperText('显示在用户端订单详情页的「订单状态」位置；填写后会覆盖原状态文案。')
+                            ->trim()->maxLength(50),
+                        Textarea::make('reason')->label('订单详情页详细理由')
+                            ->helperText('显示在用户端订单详情页冻结提示中的详细说明。')
+                            ->trim()->required()->maxLength(500),
+                        Callout::make('收益说明')
+                            ->description('订单冻结期间不会产生收益。')
+                            ->color('warning')
+                            ->columnSpanFull(),
                     ])
                     ->action(fn (Position $record, array $data) => self::changeFreeze($record, $data)),
                 Action::make('unfreeze')->label('解冻')->requiresConfirmation()
@@ -71,9 +82,19 @@ class PositionResource extends Resource
                         ->first(['status_label', 'detail_status_label', 'reason'])
                         ?->only(['status_label', 'detail_status_label', 'reason']) ?? [])
                     ->schema([
-                        TextInput::make('status_label')->label('订单列表短说明')->trim()->required()->maxLength(12),
-                        TextInput::make('detail_status_label')->label('订单详情页自定义状态文案')->trim()->maxLength(50),
-                        Textarea::make('reason')->label('订单详情页详细理由')->trim()->required()->maxLength(500),
+                        TextInput::make('status_label')->label('订单列表短说明')
+                            ->helperText('显示在用户端「我的订单」列表中该订单的冻结状态标记。')
+                            ->trim()->required()->maxLength(12),
+                        TextInput::make('detail_status_label')->label('订单详情页自定义状态文案')
+                            ->helperText('显示在用户端订单详情页的「订单状态」位置；填写后会覆盖原状态文案。')
+                            ->trim()->maxLength(50),
+                        Textarea::make('reason')->label('订单详情页详细理由')
+                            ->helperText('显示在用户端订单详情页冻结提示中的详细说明。')
+                            ->trim()->required()->maxLength(500),
+                        Callout::make('收益说明')
+                            ->description('订单冻结期间不会产生收益。')
+                            ->color('warning')
+                            ->columnSpanFull(),
                     ])
                     ->action(function (Position $record, array $data): void {
                         try {
