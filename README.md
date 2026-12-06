@@ -406,6 +406,7 @@ git status --short --branch
 git pull --ff-only origin main
 
 清除 Blade 视图缓存并确认当前提交：
+php artisan migrate --force
 php artisan view:clear
 git log -1 --oneline
 

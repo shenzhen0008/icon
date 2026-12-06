@@ -35,6 +35,35 @@ class HeroPanelRecordPagesTest extends TestCase
             ->assertDontSee('其他用户预约');
     }
 
+    public function test_trade_records_show_full_custom_type_and_content(): void
+    {
+        $user = User::factory()->create();
+        $type = '活动奖励-长期连续签到特别奖励';
+        $content = '周末活动奖励内容说明以及额外补偿详情';
+
+        BalanceLedger::query()->create([
+            'user_id' => $user->id,
+            'type' => BalanceLedger::ADMIN_ADJUSTMENT_CREDIT,
+            'amount' => '10.00',
+            'before_balance' => '0.00',
+            'after_balance' => '10.00',
+            'admin_trade_type' => $type,
+            'admin_trade_content' => $content,
+            'admin_income_product_name' => '活动奖励',
+            'biz_ref_type' => BalanceLedger::ADMIN_ADJUSTMENT_REFERENCE,
+            'biz_ref_id' => 'long-copy-test',
+            'occurred_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->get('/home/hero-panel/trade-records')
+            ->assertOk()
+            ->assertSee($type)
+            ->assertSee($content)
+            ->assertSee('<details', false)
+            ->assertSee('break-words', false);
+    }
+
     public function test_authenticated_user_can_open_trade_and_income_record_pages(): void
     {
         $user = User::factory()->create();

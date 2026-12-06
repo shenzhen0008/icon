@@ -14,19 +14,6 @@
     $modeLabel = $mode === 'demo'
       ? __('pages/trade-records.mode.demo')
       : __('pages/trade-records.mode.live');
-    $middleEllipsis = static function (?string $value, int $head = 3, int $tail = 3): string {
-      $text = trim((string) $value);
-      if ($text === '' || $text === '--') {
-        return '--';
-      }
-
-      $length = mb_strlen($text);
-      if ($length <= ($head + $tail + 4)) {
-        return $text;
-      }
-
-      return mb_substr($text, 0, $head).'....'.mb_substr($text, -$tail);
-    };
     $formatMobileTime = static function (?string $value): string {
       $text = trim((string) $value);
       if ($text === '' || $text === '--') {
@@ -71,41 +58,98 @@
     </section>
 
     <section class="mt-5 overflow-hidden rounded-2xl border border-theme bg-theme-card">
-      <table class="min-w-full table-fixed text-scale-body">
-        <thead class="bg-theme-secondary/80 text-theme-secondary">
-          <tr>
-            <th class="w-[18%] px-2 py-3 text-left font-medium md:px-4">{{ __('pages/trade-records.columns.type') }}</th>
-            <th class="w-[28%] px-2 py-3 text-left font-medium md:px-4">{{ __('pages/trade-records.columns.content') }}</th>
-            <th class="w-[18%] px-2 py-3 text-right font-medium md:px-4">{{ __('pages/trade-records.columns.amount_usdt') }}</th>
-            <th class="w-[16%] px-2 py-3 text-center font-medium md:px-4">{{ __('pages/trade-records.columns.status') }}</th>
-            <th class="w-[20%] px-2 py-3 text-right font-medium whitespace-nowrap md:px-4">
-              <span class="md:hidden">{{ __('pages/trade-records.columns.time_mobile') }}</span>
-              <span class="hidden md:inline">{{ __('pages/trade-records.columns.time') }}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody class="bg-theme-secondary/40">
-          @forelse ($records as $record)
-            <tr class="border-t border-theme">
-              <td class="px-2 py-3 text-theme md:px-4">{{ !empty($record['event_type_is_custom']) ? ($record['event_type'] ?? '--') : ($eventTypeLabels[$record['event_type'] ?? ''] ?? ($record['event_type'] ?? '--')) }}</td>
-              <td class="px-2 py-3 text-theme md:px-4" title="{{ $record['title'] ?? '--' }}">
-                <span class="md:hidden">{{ $middleEllipsis($record['title'] ?? '--') }}</span>
-                <span class="hidden md:inline">{{ $record['title'] ?? '--' }}</span>
-              </td>
-              <td class="px-2 py-3 text-right text-theme md:px-4">{{ $record['amount'] ?? '0.00' }}</td>
-              <td class="px-2 py-3 text-center text-theme-secondary md:px-4">{{ $statusLabels[$record['status'] ?? ''] ?? ($record['status'] ?? '--') }}</td>
-              <td class="px-2 py-3 text-right text-theme-secondary whitespace-nowrap overflow-hidden text-ellipsis md:px-4" title="{{ $record['occurred_at'] ?? '--' }}">
-                <span class="md:hidden">{{ $formatMobileTime($record['occurred_at'] ?? '--') }}</span>
-                <span class="hidden md:inline">{{ $record['occurred_at'] ?? '--' }}</span>
-              </td>
-            </tr>
-          @empty
-            <tr>
-              <td colspan="5" class="px-4 py-6 text-center text-theme-secondary">{{ __('pages/trade-records.empty') }}</td>
-            </tr>
-          @endforelse
-        </tbody>
-      </table>
+      @if (count($records))
+        <div class="divide-y divide-theme md:hidden">
+          @foreach ($records as $record)
+            @php
+              $eventType = !empty($record['event_type_is_custom'])
+                ? ($record['event_type'] ?? '--')
+                : ($eventTypeLabels[$record['event_type'] ?? ''] ?? ($record['event_type'] ?? '--'));
+              $title = $record['title'] ?? '--';
+              $status = $statusLabels[$record['status'] ?? ''] ?? ($record['status'] ?? '--');
+            @endphp
+            <article class="p-4">
+              <dl class="space-y-3">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="min-w-0 flex-1">
+                    <dt class="text-xs text-theme-secondary">{{ __('pages/trade-records.columns.type') }}</dt>
+                    <dd class="mt-1 text-sm font-medium text-theme">
+                      @if (mb_strlen($eventType) > 14)
+                        <details>
+                          <summary class="cursor-pointer list-inside">
+                            <span class="line-clamp-1 break-all">{{ $eventType }}</span>
+                          </summary>
+                          <p class="mt-2 break-words font-normal">{{ $eventType }}</p>
+                        </details>
+                      @else
+                        {{ $eventType }}
+                      @endif
+                    </dd>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <dt class="text-xs text-theme-secondary">{{ __('pages/trade-records.columns.amount_usdt') }}</dt>
+                    <dd class="mt-1 text-sm font-semibold text-theme">{{ $record['amount'] ?? '0.00' }}</dd>
+                  </div>
+                </div>
+
+                <div class="min-w-0">
+                  <dt class="text-xs text-theme-secondary">{{ __('pages/trade-records.columns.content') }}</dt>
+                  <dd class="mt-1 text-sm text-theme" title="{{ $title }}">
+                    @if (mb_strlen($title) > 24)
+                      <details>
+                        <summary class="cursor-pointer list-inside">
+                          <span class="line-clamp-2 break-words">{{ $title }}</span>
+                        </summary>
+                        <p class="mt-2 whitespace-pre-wrap break-words">{{ $title }}</p>
+                      </details>
+                    @else
+                      {{ $title }}
+                    @endif
+                  </dd>
+                </div>
+
+                <div class="flex items-end justify-between gap-4 border-t border-theme pt-3">
+                  <div class="min-w-0">
+                    <dt class="text-xs text-theme-secondary">{{ __('pages/trade-records.columns.status') }}</dt>
+                    <dd class="mt-1 text-sm text-theme-secondary">{{ $status }}</dd>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <dt class="text-xs text-theme-secondary">{{ __('pages/trade-records.columns.time_mobile') }}</dt>
+                    <dd class="mt-1 text-sm whitespace-nowrap text-theme-secondary">{{ $formatMobileTime($record['occurred_at'] ?? '--') }}</dd>
+                  </div>
+                </div>
+              </dl>
+            </article>
+          @endforeach
+        </div>
+
+        <div class="hidden md:block">
+          <table class="min-w-full table-fixed text-scale-body">
+            <thead class="bg-theme-secondary/80 text-theme-secondary">
+              <tr>
+                <th class="w-[18%] px-2 py-3 text-left font-medium md:px-4">{{ __('pages/trade-records.columns.type') }}</th>
+                <th class="w-[28%] px-2 py-3 text-left font-medium md:px-4">{{ __('pages/trade-records.columns.content') }}</th>
+                <th class="w-[18%] px-2 py-3 text-right font-medium md:px-4">{{ __('pages/trade-records.columns.amount_usdt') }}</th>
+                <th class="w-[16%] px-2 py-3 text-center font-medium md:px-4">{{ __('pages/trade-records.columns.status') }}</th>
+                <th class="w-[20%] px-2 py-3 text-right font-medium whitespace-nowrap md:px-4">{{ __('pages/trade-records.columns.time') }}</th>
+              </tr>
+            </thead>
+            <tbody class="bg-theme-secondary/40">
+              @foreach ($records as $record)
+                <tr class="border-t border-theme">
+                  <td class="px-2 py-3 text-theme break-words md:px-4">{{ !empty($record['event_type_is_custom']) ? ($record['event_type'] ?? '--') : ($eventTypeLabels[$record['event_type'] ?? ''] ?? ($record['event_type'] ?? '--')) }}</td>
+                  <td class="px-2 py-3 text-theme break-words md:px-4" title="{{ $record['title'] ?? '--' }}">{{ $record['title'] ?? '--' }}</td>
+                  <td class="px-2 py-3 text-right text-theme md:px-4">{{ $record['amount'] ?? '0.00' }}</td>
+                  <td class="px-2 py-3 text-center text-theme-secondary md:px-4">{{ $statusLabels[$record['status'] ?? ''] ?? ($record['status'] ?? '--') }}</td>
+                  <td class="px-2 py-3 text-right text-theme-secondary whitespace-nowrap overflow-hidden text-ellipsis md:px-4" title="{{ $record['occurred_at'] ?? '--' }}">{{ $record['occurred_at'] ?? '--' }}</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      @else
+        <p class="px-4 py-6 text-center text-theme-secondary">{{ __('pages/trade-records.empty') }}</p>
+      @endif
     </section>
 
     @if ($pagination?->hasPages())

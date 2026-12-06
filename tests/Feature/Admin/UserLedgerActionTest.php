@@ -68,6 +68,13 @@ class UserLedgerActionTest extends AdminPanelTestCase
         $this->actingAs($admin);
 
         Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->mountAction(TestAction::make('adjust_balance'))
+            ->assertSee('显示在用户端「交易记录」页面的“类型”列。')
+            ->assertSee('显示在用户端「交易记录」页面的“内容”列。')
+            ->assertSee('显示在用户端「收入记录」页面的“产品”列。')
+            ->assertSee('提交后会真实增加或扣除用户的实际余额，并生成对应账目记录。');
+
+        Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
             ->callAction(TestAction::make('adjust_balance'), data: [
                 'direction' => 'credit',
                 'amount' => '12.35',
