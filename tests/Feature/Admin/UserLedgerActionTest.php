@@ -12,6 +12,7 @@ use App\Modules\Balance\Services\CreateAdminReservationFundOrderService;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -67,12 +68,14 @@ class UserLedgerActionTest extends AdminPanelTestCase
         $user = User::factory()->create(['balance' => '100.00']);
         $this->actingAs($admin);
 
-        Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
-            ->mountAction(TestAction::make('adjust_balance'))
-            ->assertSee('显示在用户端「交易记录」页面的“类型”列。')
-            ->assertSee('显示在用户端「交易记录」页面的“内容”列。')
-            ->assertSee('显示在用户端「收入记录」页面的“产品”列。')
-            ->assertSee('提交后会真实增加或扣除用户的实际余额，并生成对应账目记录。');
+        view()->share('errors', new ViewErrorBag);
+        $component = Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->mountAction(TestAction::make('adjust_balance'))->instance();
+        $modal = $component->getSchema($component->getMountedActionSchemaName())->toEmbeddedHtml();
+        $this->assertStringContainsString('显示在用户端「交易记录」页面的“类型”列。', $modal);
+        $this->assertStringContainsString('显示在用户端「交易记录」页面的“内容”列。', $modal);
+        $this->assertStringContainsString('显示在用户端「收入记录」页面的“产品”列。', $modal);
+        $this->assertStringContainsString('提交后会真实增加或扣除用户的实际余额，并生成对应账目记录。', $modal);
 
         Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
             ->callAction(TestAction::make('adjust_balance'), data: [

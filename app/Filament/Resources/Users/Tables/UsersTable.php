@@ -11,6 +11,7 @@ use App\Modules\Position\Models\Position;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\UserProductPurchaseLimit;
 use App\Modules\PopupPush\Services\PopupCampaignService;
+use App\Modules\User\Models\UserLoginRecord;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
@@ -139,6 +140,20 @@ class UsersTable
 
                         return view('filament.users.ledger-modal', ['ledgers' => $ledgers]);
                     }),
+                Action::make('view_login_history')
+                    ->label('登录历史')
+                    ->authorize(fn (): bool => Filament::auth()->user()?->can('access-admin') ?? false)
+                    ->mountUsing(fn ($livewire) => $livewire->resetPage('loginHistoryPage'))
+                    ->modalHeading('登录历史')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('关闭')
+                    ->modalContent(fn (User $record) => view('filament.users.login-history-modal', [
+                        'records' => UserLoginRecord::query()
+                            ->where('user_id', $record->getKey())
+                            ->latest('logged_in_at')
+                            ->latest('id')
+                            ->simplePaginate(15, ['logged_in_at'], 'loginHistoryPage'),
+                    ])),
                 Action::make('set_purchase_limit_override')
                     ->label('限购覆盖')
                     ->icon('heroicon-o-adjustments-horizontal')

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Home;
 
 use App\Models\User;
+use App\Modules\Balance\Services\AdjustUserBalanceService;
 use App\Modules\Balance\Services\CreateAdminReservationFundOrderService;
 use App\Modules\Balance\Services\ReleaseAdminReservationFundOrderService;
 use App\Modules\Balance\Models\BalanceLedger;
@@ -215,9 +216,23 @@ class HeroPanelRecordPagesTest extends TestCase
             ->get('/home/hero-panel/trade-records?locale=en')
             ->assertOk()
             ->assertSee('Trade Records')
-            ->assertSee('Type')
             ->assertSee('No trade records yet')
             ->assertDontSee('Back to Home');
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        app(AdjustUserBalanceService::class)->handle($admin, $user->id, [
+            'direction' => 'credit',
+            'amount' => '1.00',
+            'trade_type' => 'Example credit',
+            'trade_content' => 'Example order',
+            'income_product_name' => 'Example credit',
+        ]);
+
+        $this->get('/home/hero-panel/trade-records?locale=en')
+            ->assertOk()
+            ->assertSee('Type')
+            ->assertSee('Example order')
+            ->assertDontSee('No trade records yet');
     }
 
     public function test_income_records_page_localizes_fixed_ui_copy_for_english(): void

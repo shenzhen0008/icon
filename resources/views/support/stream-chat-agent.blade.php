@@ -87,6 +87,7 @@
       import { StreamChat } from 'https://cdn.jsdelivr.net/npm/stream-chat@9.55.0/+esm';
 
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+      const diagnosticTraceId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
       const statusEl = document.getElementById('agent-status');
       const listEl = document.getElementById('agent-channel-list');
       const drawerListEl = document.getElementById('agent-channel-drawer-list');
@@ -123,6 +124,35 @@
       const unreadByChannel = new Map();
       let hideChannel = async () => {};
       const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+
+      const reportClientEvent = (stage, error = null, details = {}) => {
+        const rawUrl = error?.config?.url || error?.request?.responseURL || '';
+        let apiPath = null;
+        try {
+          const path = new URL(rawUrl, window.location.origin).pathname;
+          if (/^\/api\/v[0-9]+\/[A-Za-z0-9_\/-]*$/.test(path)) apiPath = path;
+        } catch (_) {}
+
+        const message = error?.message
+          ? String(error.message).replace(/(api[_-]?key|token|authorization)([=: ]+)\S+/gi, '$1$2[redacted]').replace(/[\r\n\x00-\x1F\x7F]+/g, ' ').slice(0, 300)
+          : null;
+
+        fetch('/stream-chat/client-events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, Accept: 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            trace_id: diagnosticTraceId,
+            stage,
+            error_name: error?.name ? String(error.name).slice(0, 100) : null,
+            message,
+            http_status: Number(error?.status || error?.statusCode || error?.response?.status) || null,
+            stream_code: error?.code === undefined ? null : String(error.code).slice(0, 64),
+            api_path: apiPath,
+            ...details,
+          }),
+        }).catch(() => {});
+      };
 
       const setStatus = (message) => {
         if (statusEl) statusEl.textContent = message;
@@ -613,16 +643,29 @@
         const refreshChannels = async () => {
           if (refreshPromise) return refreshPromise;
           refreshPromise = (async () => {
-            const channels = await client.queryChannels(
-              {
-                type: payload.channel.type,
-                members: { $in: [payload.user.id] },
-              },
-              { last_message_at: -1 },
-              { watch: true, state: true, limit: 30 }
-            );
+            try {
+              const channels = await client.queryChannels(
+                {
+                  type: payload.channel.type,
+                  members: { $in: [payload.user.id] },
+                },
+                { last_message_at: -1 },
+                { watch: true, state: true, limit: 30 }
+              );
 
-            await renderChannelList(channels);
+              if (!Array.isArray(channels)) {
+                reportClientEvent('query_channels', null, {
+                  error_name: 'UnexpectedResponse',
+                  message: `Expected channel array, received ${channels === null ? 'null' : typeof channels}`,
+                });
+                throw new TypeError('Stream channel query returned an unexpected response.');
+              }
+
+              await renderChannelList(channels);
+            } catch (error) {
+              reportClientEvent('query_channels', error);
+              throw error;
+            }
           })();
 
           try {

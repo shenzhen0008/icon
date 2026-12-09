@@ -28,23 +28,25 @@ class PositionFreezeActionTest extends AdminPanelTestCase
         ]);
 
         $this->get('/admin/positions')->assertOk();
-        Livewire::test(ListPositions::class)
-            ->mountAction(TestAction::make('freeze')->table($position))
-            ->assertSee('显示在用户端「我的订单」列表中该订单的冻结状态标记。')
-            ->assertSee('显示在用户端订单详情页的「订单状态」位置；填写后会覆盖原状态文案。')
-            ->assertSee('显示在用户端订单详情页冻结提示中的详细说明。')
-            ->assertSee('订单冻结期间不会产生收益。');
+        $component = Livewire::test(ListPositions::class)
+            ->mountAction(TestAction::make('freeze')->table($position))->instance();
+        $modal = $component->getSchema($component->getMountedActionSchemaName())->toEmbeddedHtml();
+        $this->assertStringContainsString('显示在用户端「我的订单」列表中该订单的冻结状态标记。', $modal);
+        $this->assertStringContainsString('显示在用户端订单详情页的「订单状态」位置；填写后会覆盖原状态文案。', $modal);
+        $this->assertStringContainsString('显示在用户端订单详情页冻结提示中的详细说明。', $modal);
+        $this->assertStringContainsString('订单冻结期间不会产生收益。', $modal);
 
         $table = Livewire::test(ListPositions::class)
             ->callAction(TestAction::make('freeze')->table($position), data: ['status_label' => '审核中', 'detail_status_label' => '订单暂缓处理', 'reason' => 'Review'])
             ->assertHasNoErrors();
         $this->assertNotNull($position->refresh()->frozen_at);
-        Livewire::test(ListPositions::class)
-            ->mountAction(TestAction::make('editFreeze')->table($position))
-            ->assertSee('显示在用户端「我的订单」列表中该订单的冻结状态标记。')
-            ->assertSee('显示在用户端订单详情页的「订单状态」位置；填写后会覆盖原状态文案。')
-            ->assertSee('显示在用户端订单详情页冻结提示中的详细说明。')
-            ->assertSee('订单冻结期间不会产生收益。');
+        $component = Livewire::test(ListPositions::class)
+            ->mountAction(TestAction::make('editFreeze')->table($position))->instance();
+        $modal = $component->getSchema($component->getMountedActionSchemaName())->toEmbeddedHtml();
+        $this->assertStringContainsString('显示在用户端「我的订单」列表中该订单的冻结状态标记。', $modal);
+        $this->assertStringContainsString('显示在用户端订单详情页的「订单状态」位置；填写后会覆盖原状态文案。', $modal);
+        $this->assertStringContainsString('显示在用户端订单详情页冻结提示中的详细说明。', $modal);
+        $this->assertStringContainsString('订单冻结期间不会产生收益。', $modal);
         Livewire::test(ListPositions::class)
             ->callAction(TestAction::make('editFreeze')->table($position), data: ['status_label' => '资料复核', 'detail_status_label' => '系统维护中', 'reason' => 'Updated reason'])
             ->assertHasNoErrors();

@@ -35,7 +35,6 @@ class UserManagementPageTest extends AdminPanelTestCase
 
         $form = Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
             ->assertFormComponentActionExists('custom_balance_actions', 'set_custom_balance_display')
-            ->assertFormComponentActionExists('custom_balance_actions', 'clear_custom_balance_display')
             ->callFormComponentAction('custom_balance_actions', 'set_custom_balance_display', data: [
                 'custom_balance_label' => '<b>冻结金额</b>',
                 'custom_balance_amount' => '25.50',

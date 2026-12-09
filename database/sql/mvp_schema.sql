@@ -197,6 +197,20 @@ CREATE TABLE `users` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `user_login_records`
+--
+
+DROP TABLE IF EXISTS `user_login_records`;
+CREATE TABLE `user_login_records` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `logged_in_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `user_login_records_user_id_logged_in_at_index` (`user_id`,`logged_in_at`),
+  CONSTRAINT `user_login_records_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- Table structure for table `products`
 --
 
